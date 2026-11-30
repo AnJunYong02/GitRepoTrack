@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { Plus } from "lucide-react";
 
-/** Kept as the shared entry point for both the header and sidebar. */
+/** "과제 생성" 이동 링크 (사이드바 메뉴·과제 목록 헤더 버튼 공용, 같은 창에서 이동) */
 export function CreateStudentReposPanel({
   orgName,
   trigger = "button",
@@ -15,10 +16,9 @@ export function CreateStudentReposPanel({
   hideClassName?: string;
 }) {
   return (
-    <a
+    <Link
       href={`/admin/assignments/new?org=${encodeURIComponent(orgName)}`}
-      target="_blank"
-      rel="noreferrer"
+      title="과제 생성"
       className={
         trigger === "nav"
           ? navClassName
@@ -33,6 +33,6 @@ export function CreateStudentReposPanel({
       >
         과제 생성
       </span>
-    </a>
+    </Link>
   );
 }
