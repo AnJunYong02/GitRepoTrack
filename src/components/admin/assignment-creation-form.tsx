@@ -382,26 +382,15 @@ export function AssignmentCreationForm({
           </>
         }
         actions={
-          <>
-            <button
-              type="button"
-              disabled={!presets.length || formDisabled}
-              className={BUTTON}
-              onClick={() => applyPreset(presets[0])}
-            >
-              <RefreshCw className="h-4 w-4" />
-              직전 과제 설정값 불러오기
-            </button>
-            <button
-              type="button"
-              disabled={!presets.length || formDisabled}
-              className={BUTTON}
-              onClick={() => setShowHistory(true)}
-            >
-              <History className="h-4 w-4" />
-              이전 과제 설정값 불러오기
-            </button>
-          </>
+          <button
+            type="button"
+            disabled={!presets.length || formDisabled}
+            className={BUTTON}
+            onClick={() => setShowHistory(true)}
+          >
+            <History className="h-4 w-4" />
+            이전 과제 설정값 불러오기
+          </button>
         }
       />
       {error && (
