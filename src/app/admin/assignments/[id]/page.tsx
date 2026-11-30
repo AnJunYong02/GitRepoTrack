@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Download, Trophy } from "lucide-react";
+import { Download, Trophy } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { checkIsUserOwnerOfOrg } from "@/lib/org/active-org";
@@ -14,11 +14,9 @@ import { AddRepoForm } from "@/components/admin/add-repo-form";
 import { BatchAnalyzeButton } from "@/components/admin/batch-analyze-button";
 import { StudentStatusTable } from "@/components/admin/student-status-table";
 import { ResizableSplitLayout } from "@/components/admin/resizable-split-layout";
-import { BackLink } from "@/components/navigation/back-link";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { BUTTON_GRAY } from "@/components/admin/admin-ui";
 import { StudentShell } from "@/components/student/student-shell";
-
-const BTN_GRAY =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-chip px-4 py-2.5 text-[13px] font-semibold text-fg-2 transition hover:text-fg";
 
 export default async function AdminAssignmentDetailPage({
   params,
@@ -145,41 +143,35 @@ export default async function AdminAssignmentDetailPage({
     >
       <div className="space-y-12">
         {/* 헤더 */}
-        <header className="space-y-5">
-          <BackLink
-            fallbackHref={`/admin${orgQuery}`}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-chip px-4 py-2.5 text-[15px] font-semibold text-fg-2 transition hover:text-fg"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            과제 목록
-          </BackLink>
-          <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
-            <div className="space-y-2">
-              <h1 className="flex flex-wrap items-center gap-3 text-[34px] font-bold tracking-[-0.03em] text-fg sm:text-[44px]" title={assignment.title}>
-                {title.label}
-                {title.isMidterm && (
-                  <span className="rounded-md bg-chart/10 px-2 py-1 text-[14px] font-semibold tracking-normal text-chart">중간고사</span>
-                )}
-              </h1>
-              <p className="text-[15px] text-fg-3">
-                {formatKstDateTime(assignment.deadline_at)} 마감 · {ANALYSIS_BRANCH} 브랜치
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 xl:pt-3">
+        <AdminPageHeader
+          backHref={`/admin${orgQuery}`}
+          backLabel="과제 목록"
+          titleAttr={assignment.title}
+          title={
+            <>
+              {title.label}
+              {title.isMidterm && (
+                <span className="rounded-md bg-chart/10 px-2 py-1 text-[14px] font-semibold tracking-normal text-chart">중간고사</span>
+              )}
+            </>
+          }
+          subtitle={`${formatKstDateTime(assignment.deadline_at)} 마감 · ${ANALYSIS_BRANCH} 브랜치`}
+          actions={
+            <>
               <BatchAnalyzeButton assignmentId={assignment.id} totalCount={summary.total} unanalyzedCount={summary.pending} />
-              <Link href={`/assignments/${assignment.id}/leaderboard`} className={BTN_GRAY}>
+              <Link href={`/assignments/${assignment.id}/leaderboard`} className={BUTTON_GRAY}>
                 <Trophy className="h-4 w-4 text-chart" />
                 실시간 순위표
               </Link>
               {/* ZIP 일괄 다운로드 (학교 서버 단일 스트리밍) */}
-              <a href={`/api/admin/assignments/${assignment.id}/archive`} className={BTN_GRAY} download>
+              <a href={`/api/admin/assignments/${assignment.id}/archive`} className={BUTTON_GRAY} download>
                 <Download className="h-4 w-4" />
                 Repo 다운로드 (.zip)
               </a>
               <AddRepoForm assignmentId={assignment.id} orgName={assignment.org_name} />
-            </div>
-          </div>
-        </header>
+            </>
+          }
+        />
 
         {/* 요약 숫자 + 제출률 */}
         <section aria-label="제출 요약" className="flex flex-col gap-8 border-b border-line pb-10 lg:flex-row lg:items-start lg:justify-between">
