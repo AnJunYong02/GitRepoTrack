@@ -59,11 +59,10 @@ export function KeywordEditor({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {keywords.length === 0 ? (
-            <p className="text-[13px] text-fg-3">지정된 키워드가 없어요. 아래에서 추가해 주세요.</p>
-          ) : (
-            keywords.map((keyword) => (
+        {/* 키워드가 없으면 칩 영역을 그리지 않음 (빈 간격 방지) */}
+        {keywords.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {keywords.map((keyword) => (
               <span
                 key={keyword}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-chip px-3 py-1.5 text-[13px] font-medium text-fg-2"
@@ -78,9 +77,9 @@ export function KeywordEditor({
                   <X className="h-3.5 w-3.5" />
                 </button>
               </span>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
 
         <div className="flex items-center gap-2">
           <input
