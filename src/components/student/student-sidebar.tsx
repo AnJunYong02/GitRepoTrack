@@ -29,7 +29,7 @@ import { RepoRefreshButton } from "@/components/admin/repo-refresh-button";
 import type { StudentStatusCounts } from "@/lib/student/student-assignments";
 import { SIDEBAR_COOKIE } from "@/components/student/sidebar-cookie";
 
-export type StudentNavKey = "dashboard" | "assignments" | "leaderboard" | "admin" | "students" | "none";
+export type StudentNavKey = "dashboard" | "assignments" | "leaderboard" | "admin" | "students" | "create" | "none";
 
 export interface StudentSidebarProps {
   /** student: 학생 화면 메뉴, admin: org Owner(교수·TA) 관리 화면 메뉴 */
@@ -176,7 +176,7 @@ export function StudentSidebar({
           <CreateStudentReposPanel
             orgName={org}
             trigger="nav"
-            navClassName={NAV_IDLE}
+            navClassName={active === "create" ? NAV_ACTIVE : NAV_IDLE}
             hideClassName={HIDE_WHEN_CLOSED}
           />
         </nav>

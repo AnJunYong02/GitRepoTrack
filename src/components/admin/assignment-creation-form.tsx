@@ -5,11 +5,14 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
+  ArrowUpRight,
+  Check,
   Plus,
   X,
   Loader2,
   FolderOpen,
   FilePlus2,
+  History,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -29,8 +32,19 @@ import {
   isoToKstLocalInput,
   kstLocalInputToIso,
 } from "@/lib/admin/deadline-input";
-import { KeywordTransfer } from "./keyword-transfer";
 import type { CreationResult } from "@/lib/github/create-assignment-repo";
+import { AdminPageHeader } from "./admin-page-header";
+import { ResizableSplitLayout } from "./resizable-split-layout";
+import { DeadlineField, KeywordEditor, MinCommitsField } from "./criteria-fields";
+import {
+  BUTTON_GRAY as BUTTON,
+  BUTTON_PRIMARY as PRIMARY,
+  FIELD_HINT,
+  FIELD_LABEL,
+  INPUT,
+  SECTION_COUNT,
+  SECTION_TITLE,
+} from "./admin-ui";
 
 interface StudentRow {
   studentNo: string;
@@ -42,12 +56,6 @@ interface Props {
   initialStudents: StudentRow[];
   presets: AssignmentPreset[];
 }
-const INPUT =
-  "w-full rounded-xl bg-chip px-4 py-3 text-[14px] text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-brand/30";
-const BUTTON =
-  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-chip px-4 py-2.5 text-[13px] font-semibold text-fg-2 hover:text-fg disabled:opacity-50";
-const PRIMARY =
-  "inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 text-[14px] font-bold text-white hover:brightness-110 disabled:opacity-50";
 
 async function fileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -351,8 +359,51 @@ export function AssignmentCreationForm({
     }
   };
 
+  // 입력 잠금 조건 (fieldset과 헤더의 불러오기 버튼이 함께 사용)
+  const formDisabled = locked || addingStudent || refreshingRoster;
+
   return (
-    <div className="space-y-10 pb-12">
+    <div className="space-y-12 pb-12">
+      <AdminPageHeader
+        backHref={`/admin?org=${encodeURIComponent(org)}`}
+        backLabel="과제 목록"
+        title="과제 생성"
+        subtitle={
+          <>
+            <p className="mt-1 text-[12px]">
+              {loadedPreset ? (
+                <span role="status" className="font-semibold text-brand">
+                  {loadedPreset} 설정을 불러왔습니다.
+                </span>
+              ) : (
+                ""
+              )}
+            </p>
+          </>
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={!presets.length || formDisabled}
+              className={BUTTON}
+              onClick={() => applyPreset(presets[0])}
+            >
+              <RefreshCw className="h-4 w-4" />
+              직전 과제 설정값 불러오기
+            </button>
+            <button
+              type="button"
+              disabled={!presets.length || formDisabled}
+              className={BUTTON}
+              onClick={() => setShowHistory(true)}
+            >
+              <History className="h-4 w-4" />
+              이전 과제 설정값 불러오기
+            </button>
+          </>
+        }
+      />
       {error && (
         <p
           role="alert"
@@ -362,40 +413,20 @@ export function AssignmentCreationForm({
         </p>
       )}
       <fieldset
-        disabled={locked || addingStudent || refreshingRoster}
-        className="space-y-10 disabled:opacity-75"
+        disabled={formDisabled}
+        className="space-y-12 disabled:opacity-75"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={!presets.length}
-            className={BUTTON}
-            onClick={() => applyPreset(presets[0])}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            직전 과제 설정값 불러오기
-          </button>
-          <button
-            type="button"
-            disabled={!presets.length}
-            className={BUTTON}
-            onClick={() => setShowHistory(true)}
-          >
-            이전 과제 설정값 불러오기
-          </button>
-          {loadedPreset && (
-            <span role="status" className="text-[12px] text-fg-3">
-              {loadedPreset} 설정을 불러왔습니다.
-            </span>
-          )}
-        </div>
-        <p className="text-[12px] text-fg-3">
-          이전 과제의 이름·분반·마감·검사 기준·대상 학생을 불러옵니다. 초기
-          파일은 직접 선택하세요.
-        </p>
-        <section className="grid gap-6 sm:grid-cols-2">
-          <label className="space-y-2">
-            <span className="text-[15px] font-bold text-fg">
+        {/* 왼쪽: 과제 정보 / 오른쪽: 생성할 학생 (과제 관리 화면과 같은 크기 조절 레이아웃) */}
+        <ResizableSplitLayout
+          storageKey="repotrack-create-split-ratio"
+          leftLabel="과제 정보"
+          rightLabel="생성할 학생"
+          left={
+        <div className="space-y-7">
+        <section aria-label="과제 정보" className="space-y-7">
+          <h2 className={SECTION_TITLE}>과제 정보</h2>
+          <label className="block space-y-3">
+            <span className={FIELD_LABEL}>
               GitHub 레포 이름
             </span>
             <input
@@ -410,9 +441,12 @@ export function AssignmentCreationForm({
               className={INPUT}
             />
           </label>
-          <label className="space-y-2">
-            <span className="text-[15px] font-bold text-fg">
-              서비스 과제 이름
+          <label className="block space-y-3">
+            <span className={FIELD_LABEL}>
+                과제 이름
+            </span>
+              <span className={`block ${FIELD_HINT}`}>
+                📍 사이트에 표시될 과제 이름임
             </span>
             <input
               required
@@ -423,8 +457,8 @@ export function AssignmentCreationForm({
               className={INPUT}
             />
           </label>
-          <label className="space-y-2">
-            <span className="text-[15px] font-bold text-fg">분반</span>
+          <label className="block space-y-3">
+            <span className={FIELD_LABEL}>분반</span>
             <input
               value={classInput}
               onChange={(event) => {
@@ -434,156 +468,32 @@ export function AssignmentCreationForm({
               placeholder="예: 1 또는 c01"
               className={INPUT}
             />
-            <span className="text-[12px] text-fg-3">
-              레포 이름에 {classCode ?? "c01"}로 표시됩니다.
+            <span className={`block ${FIELD_HINT}`}>
+              레포 이름에 {classCode ?? "c01"}로 표시됨
             </span>
           </label>
-          <label className="space-y-2">
-            <span className="text-[15px] font-bold text-fg">
-              과제 마감 기한 (한국 시간)
-            </span>
-            <input
-              type="datetime-local"
-              required
-              value={deadline}
-              onChange={(event) => setDeadline(event.target.value)}
-              className={INPUT}
-            />
-          </label>
+          <DeadlineField
+            id="creation-deadline"
+            label="과제 마감 기한"
+            description="📍 이 시각 이후의 push는 지각 제출로 표시 됨"
+            value={deadline}
+            onChange={setDeadline}
+          />
         </section>
 
-        <section className="space-y-4 border-t border-line pt-7">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[22px] font-bold text-fg">
-              생성할 학생{" "}
-              <span className="text-[14px] text-fg-3">{targets.length}명</span>
+        {/* 초기 파일 */}
+        <section className="space-y-5 border-t border-line pt-7">
+          <div className="space-y-1">
+            <h2 className={SECTION_TITLE}>
+              초기 파일
+              {files.length > 0 && (
+                <span className={SECTION_COUNT}>{files.length}개</span>
+              )}
             </h2>
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className={BUTTON} onClick={refreshRoster}>
-                <RefreshCw className="h-3.5 w-3.5" />
-                명단 새로고침
-              </button>
-              <Link
-                href={`/admin/students?org=${encodeURIComponent(org)}`}
-                target="_blank"
-                className="text-[13px] text-fg-3 hover:text-brand"
-              >
-                과목 학생 관리 ↗
-              </Link>
-            </div>
-          </div>
-          <p className="text-[12px] text-fg-3">
-            제외하면 이번 과제의 생성 대상에서 빠집니다. 새 학생은 과목 명단에도
-            저장됩니다.
-          </p>
-          {students.length === 0 ? (
-            <p className="py-4 text-[14px] text-fg-3">
-              등록된 학생이 없습니다. CSV를 등록하거나 아래에서 추가하세요.
+            <p className={FIELD_HINT}>
+                📍 레포 생성 후 main 브랜치에 커밋. 총 2 MB, 100개까지 선택 가능
             </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[13px]">
-                <thead className="border-y border-line text-fg-3">
-                  <tr>
-                    <th className="py-3 pr-3">
-                      <input
-                        type="checkbox"
-                        aria-label="전체 학생 선택"
-                        checked={
-                          students.length > 0 &&
-                          selected.size === students.length
-                        }
-                        onChange={(event) =>
-                          setSelected(
-                            event.target.checked
-                              ? new Set(
-                                  students.map((student) => student.studentNo),
-                                )
-                              : new Set(),
-                          )
-                        }
-                      />
-                    </th>
-                    <th className="px-2 py-3">이름</th>
-                    <th className="px-2 py-3">학번</th>
-                    <th className="px-2 py-3">GitHub 아이디</th>
-                    <th className="px-2 py-3">대상</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {students.map((student) => (
-                    <tr key={student.studentNo} className="text-fg-2">
-                      <td className="py-3 pr-3">
-                        <input
-                          type="checkbox"
-                          aria-label={`${student.name || student.studentNo} 생성 대상`}
-                          checked={selected.has(student.studentNo)}
-                          onChange={(event) =>
-                            setSelected((current) => {
-                              const next = new Set(current);
-                              if (event.target.checked)
-                                next.add(student.studentNo);
-                              else next.delete(student.studentNo);
-                              return next;
-                            })
-                          }
-                        />
-                      </td>
-                      <td className="px-2 py-3">
-                        {student.name || "이름 미등록"}
-                      </td>
-                      <td className="px-2 py-3 font-mono">
-                        {student.studentNo}
-                      </td>
-                      <td className="px-2 py-3">
-                        {student.githubLogin || "학생 관리에서 ID 등록 필요"}
-                      </td>
-                      <td className="px-2 py-3">
-                        {selected.has(student.studentNo) ? "포함" : "제외"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className="grid items-end gap-3 rounded-xl bg-chip/40 p-4 sm:grid-cols-4">
-            {(
-              [
-                ["name", "이름"],
-                ["studentNo", "학번"],
-                ["githubLogin", "GitHub 아이디"],
-              ] as const
-            ).map(([key, label]) => (
-              <label key={key} className="space-y-1.5">
-                <span className="text-[12px] font-semibold text-fg-2">
-                  {label}
-                </span>
-                <input
-                  value={newStudent[key]}
-                  onChange={(event) =>
-                    setNewStudent((current) => ({
-                      ...current,
-                      [key]: event.target.value,
-                    }))
-                  }
-                  className={INPUT}
-                />
-              </label>
-            ))}
-            <button type="button" onClick={addStudent} className={BUTTON}>
-              <Plus className="h-4 w-4" />
-              {addingStudent ? "저장 중…" : "학생 추가"}
-            </button>
           </div>
-        </section>
-
-        <section className="space-y-4 border-t border-line pt-7">
-          <h2 className="text-[22px] font-bold text-fg">초기 파일</h2>
-          <p className="text-[12px] text-fg-3">
-            레포 생성 후 main 브랜치에 커밋합니다. 총 2 MB, 100개까지 선택할 수
-            있습니다.
-          </p>
           <div className="flex flex-wrap gap-2">
             <label className={`${BUTTON} cursor-pointer`}>
               <FilePlus2 className="h-4 w-4" />
@@ -623,17 +533,18 @@ export function AssignmentCreationForm({
             )}
           </div>
           {files.length > 0 && (
-            <ul className="max-h-48 space-y-1 overflow-y-auto text-[12px] text-fg-2">
+            <ul className="max-h-48 divide-y divide-line overflow-y-auto border-y border-line">
               {files.map((file, index) => (
                 <li
                   key={file.webkitRelativePath || file.name}
-                  className="flex items-center justify-between gap-3"
+                  className="flex items-center justify-between gap-3 py-2"
                 >
-                  <span className="break-all">
+                  <span className="break-all font-mono text-[13px] text-fg-2">
                     {file.webkitRelativePath || file.name}
                   </span>
                   <button
                     type="button"
+                    className="text-fg-3 hover:text-danger"
                     aria-label={`${file.name} 제외`}
                     onClick={() =>
                       setFiles((current) =>
@@ -649,81 +560,189 @@ export function AssignmentCreationForm({
           )}
         </section>
 
-        <section className="space-y-4 border-t border-line pt-7">
-          <h2 className="text-[22px] font-bold text-fg">README 검사 단어</h2>
-          <KeywordTransfer keywords={keywords} onChange={setKeywords} />
-          <div className="flex min-h-10 flex-wrap gap-2">
-            {keywords.map((word) => (
-              <span
-                key={word}
-                className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1.5 text-[13px] text-brand"
-              >
-                {word}
-                <button
-                  type="button"
-                  aria-label={`${word} 삭제`}
-                  onClick={() =>
-                    setKeywords((current) =>
-                      current.filter((value) => value !== word),
-                    )
-                  }
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <textarea
-              rows={2}
-              value={wordInput}
-              onChange={(event) => setWordInput(event.target.value)}
-              placeholder="단어를 쉼표 또는 줄바꿈으로 구분하세요."
-              aria-label="README 검사 단어 입력"
-              className={INPUT}
+        {/* README 검사 단어 + README 필수 + 최소 커밋 수 (과제 관리 화면의 기준 설정과 같은 공통 필드) */}
+        <section className="space-y-7 border-t border-line pt-7">
+          <h2 className={SECTION_TITLE}>README 검사 단어</h2>
+          <KeywordEditor
+            keywords={keywords}
+            onChange={setKeywords}
+            input={wordInput}
+            onInputChange={setWordInput}
+          />
+          <label className="flex items-center gap-2 border-t border-line pt-7 text-[15px] font-bold text-fg">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-brand"
+              checked={readmeRequired}
+              onChange={(event) => setReadmeRequired(event.target.checked)}
             />
-            <button
-              type="button"
-              className={BUTTON}
-              onClick={() => {
-                setKeywords((current) => [
-                  ...new Set([...current, ...parseKeywords(wordInput)]),
-                ]);
-                setWordInput("");
-              }}
-            >
-              추가
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-5 text-[13px] text-fg-2">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={readmeRequired}
-                onChange={(event) => setReadmeRequired(event.target.checked)}
-              />
-              README 필수
-            </label>
-            <label className="flex items-center gap-2">
-              최소 커밋 수
-              <input
-                type="number"
-                min={0}
-                value={minCommits}
-                onChange={(event) => setMinCommits(Number(event.target.value))}
-                className="w-24 rounded-xl bg-chip px-3 py-2 text-fg"
-              />
-            </label>
+            README 필수
+          </label>
+          <div className="border-t border-line pt-7">
+            <MinCommitsField
+              id="creation-min-commits"
+              value={minCommits}
+              onChange={setMinCommits}
+            />
           </div>
         </section>
+        </div>
+          }
+          right={
+        <section aria-label="생성할 학생" className="min-w-0 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className={SECTION_TITLE}>
+              생성할 학생
+              <span className={SECTION_COUNT}>{targets.length}명</span>
+            </h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className={BUTTON} onClick={refreshRoster}>
+                <RefreshCw className="h-4 w-4" />
+                명단 새로고침
+              </button>
+              <Link
+                href={`/admin/students?org=${encodeURIComponent(org)}`}
+                target="_blank"
+                className="inline-flex items-center gap-1 text-[13px] text-fg-3 hover:text-fg"
+              >
+                과목 학생 관리
+                <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </div>
+          </div>
+          <p className={FIELD_HINT}>
+            📍 제외하면 이번 과제의 생성 대상에서 빠짐 / 새 학생은 과목 명단에도
+            저장 됨
+          </p>
+          {students.length === 0 ? (
+            <p className="py-4 text-[14px] text-fg-3">
+              등록된 학생이 없습니다. CSV를 등록하거나 아래에서 추가하세요.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="border-b border-line text-[12px] text-fg-3">
+                  <tr>
+                    <th className="w-8 py-3 pr-3 font-medium">
+                      <input
+                        type="checkbox"
+                        aria-label="전체 학생 선택"
+                        checked={
+                          students.length > 0 &&
+                          selected.size === students.length
+                        }
+                        onChange={(event) =>
+                          setSelected(
+                            event.target.checked
+                              ? new Set(
+                                  students.map((student) => student.studentNo),
+                                )
+                              : new Set(),
+                          )
+                        }
+                      />
+                    </th>
+                    <th className="py-3 pr-4 font-medium">학번</th>
+                    <th className="py-3 pr-4 font-medium">이름</th>
+                    <th className="py-3 pr-4 font-medium">GitHub 아이디</th>
+                    <th className="py-3 font-medium">대상</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((student) => (
+                    <tr
+                      key={student.studentNo}
+                      className="border-b border-line text-[15px]"
+                    >
+                      <td className="py-3.5 pr-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`${student.name || student.studentNo} 생성 대상`}
+                          checked={selected.has(student.studentNo)}
+                          onChange={(event) =>
+                            setSelected((current) => {
+                              const next = new Set(current);
+                              if (event.target.checked)
+                                next.add(student.studentNo);
+                              else next.delete(student.studentNo);
+                              return next;
+                            })
+                          }
+                        />
+                      </td>
+                      <td className="py-3.5 pr-4 font-bold tabular-nums text-fg">
+                        {student.studentNo}
+                      </td>
+                      <td className="whitespace-nowrap py-3.5 pr-4 text-fg">
+                        {student.name || (
+                          <span className="text-fg-3">이름 미등록</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        {student.githubLogin ? (
+                          <span className="font-mono text-[13px] text-fg-3">
+                            {student.githubLogin}
+                          </span>
+                        ) : (
+                          <span className="text-[13px] text-danger">
+                            학생 관리에서 ID 등록 필요
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap py-3.5 font-semibold">
+                        {selected.has(student.studentNo) ? (
+                          <span className="inline-flex items-center gap-1 text-brand">
+                            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                            포함
+                          </span>
+                        ) : (
+                          <span className="text-fg-3">제외</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="grid items-end gap-3 rounded-xl bg-chip/40 p-4 sm:grid-cols-4">
+            {(
+              [
+                ["studentNo", "학번"],
+                ["name", "이름"],
+                ["githubLogin", "GitHub 아이디"],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="space-y-1.5">
+                <span className="text-[12px] font-semibold text-fg-2">
+                  {label}
+                </span>
+                <input
+                  value={newStudent[key]}
+                  onChange={(event) =>
+                    setNewStudent((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
+                  }
+                  className={INPUT}
+                />
+              </label>
+            ))}
+            <button type="button" onClick={addStudent} className={BUTTON}>
+              <Plus className="h-4 w-4" />
+              {addingStudent ? "저장 중…" : "학생 추가"}
+            </button>
+          </div>
+        </section>
+          }
+        />
 
-        <section className="space-y-4 border-t border-line pt-7">
-          <h2 className="text-[22px] font-bold text-fg">
-            GitHub 레포 이름 미리보기
-          </h2>
+        <section className="space-y-5 border-t border-line pt-10">
+          <h2 className={SECTION_TITLE}>GitHub 레포 이름 미리보기</h2>
           <label className="block space-y-2">
-            <span className="text-[12px] text-fg-3">
-              공통 이름 규칙 · 수정하면 모든 레포에 반영됩니다.
+            <span className={`block ${FIELD_HINT}`}>
+              📍 공통 이름 규칙, 수정시 모든 레포에 반영 됨
             </span>
             <input
               aria-label="공통 레포 이름 규칙"
@@ -733,34 +752,48 @@ export function AssignmentCreationForm({
               onChange={(event) => setCustomConvention(event.target.value)}
             />
           </label>
-          <p className="text-[12px] text-fg-3">
-            각 레포 끝에 학생별 GitHub 아이디가 자동으로 붙습니다.
+          <p className={FIELD_HINT}>
+            📍 각 레포 끝에 학생별 GitHub 아이디가 자동으로 붙음
           </p>
         </section>
       </fieldset>
 
-      <section className="space-y-4 border-t border-line pt-7">
-        <p className="text-[13px] text-fg-3">
-          {org} 소유의 비공개 레포 {targets.length}개를 만들고 각 학생을
-          collaborator로 초대합니다.
+      <section className="space-y-5 border-t border-line pt-10">
+        <p className="text-[14px] text-fg-2">
+          {org} 소유의 비공개 레포{" "}
+          <strong className="text-fg">{targets.length}개</strong>를 만들고 각
+          학생을 collaborator로 초대합니다.
         </p>
         {Object.values(results).length > 0 && (
-          <ul className="space-y-2 text-[13px]">
+          <ul className="divide-y divide-line border-y border-line text-[14px]">
             {Object.values(results).map((result) => (
               <li
                 key={result.studentNo}
-                className={result.ok ? "text-brand" : "text-danger"}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3"
               >
-                {result.studentNo} ·{" "}
-                {result.ok ? "생성·초대 완료" : result.error}
+                <span className="font-bold tabular-nums text-fg">
+                  {result.studentNo}
+                </span>
+                {result.ok ? (
+                  <span className="inline-flex items-center gap-1 font-semibold text-brand">
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                    생성·초대 완료
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-semibold text-danger">
+                    <X className="h-3.5 w-3.5" strokeWidth={3} />
+                    {result.error}
+                  </span>
+                )}
                 {result.fullName && (
                   <a
-                    className="ml-2 underline"
+                    className="inline-flex items-center gap-1 font-mono text-[13px] text-fg-3 hover:text-fg"
                     target="_blank"
                     rel="noreferrer"
                     href={`https://github.com/${result.fullName}`}
                   >
-                    {result.repoName} ↗
+                    {result.repoName}
+                    <ArrowUpRight className="h-3 w-3 shrink-0" />
                   </a>
                 )}
               </li>

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { guardErrorStatus, requireOrgOwner } from "@/lib/auth/guards";
 import { normalizeOrgName } from "@/lib/github/app";
@@ -34,34 +33,21 @@ export default async function NewAssignmentPage({
         githubLogin: profile?.github_login,
         avatarUrl: profile?.avatar_url,
         isOwner: true,
-        active: "none",
+        active: "create",
         mode: "admin",
       }}
     >
-      <div className="mx-auto max-w-5xl space-y-8">
-        <div className="space-y-2">
-          <Link
-            href={`/admin?org=${encodeURIComponent(org)}`}
-            className="text-[13px] text-fg-3 hover:text-fg"
-          >
-            ← 과제 목록
-          </Link>
-          <h1 className="text-[34px] font-bold tracking-[-0.03em] text-fg">
-            과제 생성
-          </h1>
-          <p className="text-[14px] text-fg-3">{org}</p>
-        </div>
-        <AssignmentCreationForm
-          key={org}
-          org={org}
-          initialStudents={roster.map(({ studentNo, name, githubLogin }) => ({
-            studentNo,
-            name,
-            githubLogin,
-          }))}
-          presets={presets}
-        />
-      </div>
+      {/* 헤더(설정값 불러오기 버튼 포함)는 폼 상태를 쓰므로 폼 안에서 그린다 */}
+      <AssignmentCreationForm
+        key={org}
+        org={org}
+        initialStudents={roster.map(({ studentNo, name, githubLogin }) => ({
+          studentNo,
+          name,
+          githubLogin,
+        }))}
+        presets={presets}
+      />
     </StudentShell>
   );
 }
