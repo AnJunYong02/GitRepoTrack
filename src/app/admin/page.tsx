@@ -11,6 +11,7 @@ import { CreateStudentReposPanel } from "@/components/admin/create-student-repos
 import { StudentShell } from "@/components/student/student-shell";
 import { TypingText } from "@/components/student/typing-text";
 import { escapeLikePattern } from "@/lib/cache/cache-keys";
+import { buildAdminSidebar } from "@/lib/admin/admin-sidebar";
 
 /** 로그인 필요 · 권한 없음 안내 (플랫 디자인) */
 function AdminNotice({ title, children }: { title: string; children: React.ReactNode }) {
@@ -150,19 +151,16 @@ export default async function AdminAssignmentsPage({
   });
 
   const greeting = current.profile?.github_login ? `${current.profile.github_login}님, 안녕하세요.` : "안녕하세요.";
-  // 사이드바 "순위표": 가장 최근 과제
-  const latest = assignmentItems[0];
+  // 사이드바 "순위표": 가장 최근 과제 (목록이 created_at 내림차순이라 첫 항목, 추가 조회 없음)
+  const sidebar = await buildAdminSidebar({
+    org: activeOrg,
+    profile: current.profile,
+    active: "admin",
+    leaderboardAssignmentId: assignmentItems[0]?.id ?? null,
+  });
 
   return (
-    <StudentShell
-      sidebar={{
-        ...sidebarBase,
-        mode: "admin",
-        isOwner: true,
-        active: "admin",
-        leaderboardHref: latest ? `/assignments/${latest.id}/leaderboard` : null,
-      }}
-    >
+    <StudentShell sidebar={sidebar}>
       <div className="space-y-14">
         <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-3">

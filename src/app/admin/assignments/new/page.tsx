@@ -4,6 +4,7 @@ import { normalizeOrgName } from "@/lib/github/app";
 import { isValidOrgSlug } from "@/lib/org/active-org";
 import { loadOrgRoster } from "@/lib/roster/org-roster";
 import { loadAssignmentPresets } from "@/lib/assignments/creation-plan";
+import { buildAdminSidebar } from "@/lib/admin/admin-sidebar";
 import { AssignmentCreationForm } from "@/components/admin/assignment-creation-form";
 import { StudentShell } from "@/components/student/student-shell";
 
@@ -22,21 +23,13 @@ export default async function NewAssignmentPage({
     throw error;
   });
   const { profile } = current;
-  const [roster, presets] = await Promise.all([
+  const [roster, presets, sidebar] = await Promise.all([
     loadOrgRoster(org),
     loadAssignmentPresets(org),
+    buildAdminSidebar({ org, profile, active: "create" }),
   ]);
   return (
-    <StudentShell
-      sidebar={{
-        activeOrg: org,
-        githubLogin: profile?.github_login,
-        avatarUrl: profile?.avatar_url,
-        isOwner: true,
-        active: "create",
-        mode: "admin",
-      }}
-    >
+    <StudentShell sidebar={sidebar}>
       {/* 헤더(설정값 불러오기 버튼 포함)는 폼 상태를 쓰므로 폼 안에서 그린다 */}
       <AssignmentCreationForm
         key={org}

@@ -9,6 +9,7 @@ import { formatAssignmentTitle } from "@/lib/admin/assignment-title";
 import { formatKstDateTime } from "@/lib/student/time-utils";
 import { ANALYSIS_BRANCH } from "@/lib/assignments/branch";
 import { loadOrgRoster } from "@/lib/roster/org-roster";
+import { buildAdminSidebar } from "@/lib/admin/admin-sidebar";
 import { CriteriaForm } from "@/components/admin/criteria-form";
 import { AddRepoForm } from "@/components/admin/add-repo-form";
 import { BatchAnalyzeButton } from "@/components/admin/batch-analyze-button";
@@ -130,17 +131,16 @@ export default async function AdminAssignmentDetailPage({
   const title = assignment.description === "RepoTrack assignment creation v1" ? { label: assignment.title, isMidterm: false } : formatAssignmentTitle(assignment.title);
   const orgQuery = `?org=${encodeURIComponent(assignment.org_name)}`;
 
+  // 사이드바 "순위표": 지금 보고 있는 과제
+  const sidebar = await buildAdminSidebar({
+    org: assignment.org_name,
+    profile: current.profile,
+    active: "admin",
+    leaderboardAssignmentId: assignment.id,
+  });
+
   return (
-    <StudentShell
-      sidebar={{
-        ...sidebarBase,
-        mode: "admin",
-        activeOrg: assignment.org_name,
-        isOwner: true,
-        active: "admin",
-        leaderboardHref: `/assignments/${assignment.id}/leaderboard`,
-      }}
-    >
+    <StudentShell sidebar={sidebar}>
       <div className="space-y-12">
         {/* 헤더 */}
         <AdminPageHeader
