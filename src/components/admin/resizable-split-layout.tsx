@@ -12,6 +12,9 @@ interface ResizableSplitLayoutProps {
   minLeftPercent?: number;
   maxLeftPercent?: number;
   storageKey?: string;
+  /** 스크린리더용 좌우 영역 이름 */
+  leftLabel?: string;
+  rightLabel?: string;
 }
 
 // 예전(32:68) 저장값이 새 기본 비율을 덮지 않도록 키를 바꿨다
@@ -30,6 +33,8 @@ export function ResizableSplitLayout({
   minLeftPercent = 25,
   maxLeftPercent = 65,
   storageKey = DEFAULT_STORAGE_KEY,
+  leftLabel = "제출 기준",
+  rightLabel = "학생별 현황",
 }: ResizableSplitLayoutProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [leftPercent, setLeftPercent] = useState(defaultLeftPercent);
@@ -124,7 +129,7 @@ export function ResizableSplitLayout({
         aria-valuenow={Math.round(leftPercent)}
         aria-valuemin={minLeftPercent}
         aria-valuemax={maxLeftPercent}
-        aria-valuetext={`제출 기준 ${Math.round(leftPercent)}%, 학생별 현황 ${Math.round(rightPercent)}%`}
+        aria-valuetext={`${leftLabel} ${Math.round(leftPercent)}%, ${rightLabel} ${Math.round(rightPercent)}%`}
         title="좌우로 드래그해 크기 조절 · 더블클릭하면 기본 비율(4:6)"
         onPointerDown={(e) => {
           e.preventDefault();

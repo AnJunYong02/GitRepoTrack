@@ -2,11 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/auth/guards";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeOrgName } from "@/lib/github/app";
 import { ACTIVE_ORG_COOKIE, checkIsUserOwnerOfOrg, isValidOrgSlug } from "@/lib/org/active-org";
-import { escapeLikePattern } from "@/lib/cache/cache-keys";
 import { loadOrgRoster } from "@/lib/roster/org-roster";
+import { buildAdminSidebar } from "@/lib/admin/admin-sidebar";
 import { StudentShell } from "@/components/student/student-shell";
 import { StudentRosterManager } from "@/components/admin/student-roster-manager";
 
@@ -51,28 +50,13 @@ export default async function AdminStudentsPage({
   }
 
   // Owner 확인 후에만 명단을 읽는다
-  const [students, latestAssignment] = await Promise.all([
+  const [students, sidebar] = await Promise.all([
     loadOrgRoster(activeOrg),
-    supabaseAdmin
-      .from("assignments")
-      .select("id")
-      .ilike("org_name", escapeLikePattern(activeOrg))
-      .order("deadline_at", { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then((r) => r.data),
+    buildAdminSidebar({ org: activeOrg, profile: current.profile, active: "students" }),
   ]);
 
   return (
-    <StudentShell
-      sidebar={{
-        ...sidebarBase,
-        mode: "admin",
-        isOwner: true,
-        active: "students",
-        leaderboardHref: latestAssignment ? `/assignments/${latestAssignment.id}/leaderboard` : null,
-      }}
-    >
+    <StudentShell sidebar={sidebar}>
       {/* 화면에 필요한 값만 클라이언트로 보낸다 (이메일 등은 제외) */}
       <StudentRosterManager
         org={activeOrg}

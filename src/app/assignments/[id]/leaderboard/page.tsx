@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { checkIsUserOwnerOfOrg } from "@/lib/org/active-org";
+import { buildAdminSidebar } from "@/lib/admin/admin-sidebar";
 import { loadStudentAssignments } from "@/lib/student/load-student-assignments";
 import { extractWeekNo, weekTitle } from "@/lib/student/student-assignments";
 import { formatKstDateTime } from "@/lib/student/time-utils";
@@ -53,31 +54,37 @@ export default async function LeaderboardPage({
 
   const org: string = assignment?.org_name || "";
 
-  // 사이드바 "과제 현황" 숫자 (자동 스캔 없이 DB 기준)
-  const sidebarData = org
-    ? await loadStudentAssignments(current.user, current.profile, org, { allowSync: false })
-    : null;
-
   // 이 과제가 속한 org의 Owner인지 (org마다 권한이 다름)
   const isOrgOwner = assignment
     ? await checkIsUserOwnerOfOrg(org, current.user, current.profile)
     : false;
 
-  const shell = (children: ReactNode) => (
-    <StudentShell
-      sidebar={{
+  // 학생 사이드바 "과제 현황" 숫자 (자동 스캔 없이 DB 기준, Owner는 관리자 사이드바라 불필요)
+  const sidebarData = org && !isOrgOwner
+    ? await loadStudentAssignments(current.user, current.profile, org, { allowSync: false })
+    : null;
+
+  // Owner는 다른 관리자 화면과 같은 관리자 사이드바, 학생은 학생 사이드바
+  const sidebar = isOrgOwner
+    ? await buildAdminSidebar({
+        org,
+        profile: current.profile,
+        active: "leaderboard",
+        leaderboardAssignmentId: assignment.id,
+      })
+    : {
         activeOrg: org || undefined,
-        isOwner: isOrgOwner,
+        isOwner: false,
         githubLogin: current.profile?.github_login,
         avatarUrl: current.profile?.avatar_url,
         studentNo: sidebarData?.studentNo,
         status: sidebarData?.counts,
-        active: "leaderboard",
+        active: "leaderboard" as const,
         leaderboardHref: assignment ? `/assignments/${assignment.id}/leaderboard` : null,
-      }}
-    >
-      {children}
-    </StudentShell>
+      };
+
+  const shell = (children: ReactNode) => (
+    <StudentShell sidebar={sidebar}>{children}</StudentShell>
   );
 
   if (!assignment) {
