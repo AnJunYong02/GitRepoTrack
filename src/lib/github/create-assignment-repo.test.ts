@@ -2,7 +2,36 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Octokit } from "@octokit/rest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: {} }));
-import { seedFiles } from "./create-assignment-repo";
+import {
+  isPlanRepository,
+  legacyRepoMarker,
+  seedFiles,
+} from "./create-assignment-repo";
+
+describe("identifying repositories created by a plan", () => {
+  const marker = legacyRepoMarker("plan-id", "22100434");
+
+  it("reuses a repository whose id matches the stored mapping, even without a description", () => {
+    expect(isPlanRepository({ id: 7, description: null }, 7, marker)).toBe(
+      true,
+    );
+  });
+
+  it("still accepts repositories created by the old description marker", () => {
+    expect(
+      isPlanRepository({ id: 7, description: marker }, undefined, marker),
+    ).toBe(true);
+  });
+
+  it("refuses an unrelated repository with the same name", () => {
+    expect(isPlanRepository({ id: 7, description: null }, null, marker)).toBe(
+      false,
+    );
+    expect(isPlanRepository({ id: 7, description: "other" }, 8, marker)).toBe(
+      false,
+    );
+  });
+});
 
 const plan = {
   assignment_id: "test-plan-id",
