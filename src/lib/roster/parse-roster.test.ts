@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeGithubLogin,
   parseRosterCsv,
+  parseRosterRows,
   splitCsvRows,
 } from "./parse-roster";
 
@@ -107,5 +108,33 @@ describe("parseRosterCsv - 학생 관리 업로드 형식", () => {
     expect(result.students).toEqual([
       { studentNo: "22100063", name: "홍길동", githubLogin: "octocat", emails: [] },
     ]);
+  });
+});
+
+describe("parseRosterRows", () => {
+  it("행 배열(Excel 등)을 바로 검증한다", () => {
+    const result = parseRosterRows([
+      ["학번", "이름", "깃허브아이디"],
+      ["22100063", "홍길동", "octocat"],
+    ]);
+    expect(result.students).toEqual([
+      { studentNo: "22100063", name: "홍길동", githubLogin: "octocat", emails: [] },
+    ]);
+  });
+
+  it("헤더 위·중간의 빈 행을 건너뛰어도 오류 행 번호는 원래 행 번호다", () => {
+    const result = parseRosterRows([
+      [],
+      ["학번", "이름"],
+      ["22100063", "홍길동"],
+      ["", ""],
+      ["abc", "오류"],
+    ]);
+    expect(result.students.map((s) => s.studentNo)).toEqual(["22100063"]);
+    expect(result.errors).toEqual([{ line: 5, reason: expect.stringContaining("학번") }]);
+  });
+
+  it("빈 파일은 오류를 반환한다", () => {
+    expect(parseRosterRows([]).errors[0].reason).toContain("비어 있습니다");
   });
 });
