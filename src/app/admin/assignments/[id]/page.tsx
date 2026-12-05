@@ -158,12 +158,7 @@ export default async function AdminAssignmentDetailPage({
           subtitle={`${formatKstDateTime(assignment.deadline_at)} 마감 · ${ANALYSIS_BRANCH} 브랜치`}
           actions={
             <>
-              <BatchAnalyzeButton assignmentId={assignment.id} totalCount={summary.total} unanalyzedCount={summary.pending} />
-              <Link href={`/assignments/${assignment.id}/leaderboard`} className={BUTTON_GRAY}>
-                <Trophy className="h-4 w-4 text-chart" />
-                실시간 순위표
-              </Link>
-              {/* ZIP 일괄 다운로드 (학교 서버 단일 스트리밍) */}
+              <BatchAnalyzeButton assignmentId={assignment.id} totalCount={summary.total} unanalyzedCount={summary.pending} />{/* ZIP 일괄 다운로드 (학교 서버 단일 스트리밍) */}
               <a href={`/api/admin/assignments/${assignment.id}/archive`} className={BUTTON_GRAY} download>
                 <Download className="h-4 w-4" />
                 Repo 다운로드 (.zip)

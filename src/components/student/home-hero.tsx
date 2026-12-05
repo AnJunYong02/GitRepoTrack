@@ -15,10 +15,10 @@ const ROW_TONE: Record<RowTone, string> = {
 
 function CheckRow({ label, tone, status, value }: { label: string; tone: RowTone; status: string; value: string }) {
   return (
-    <div className="grid grid-cols-[110px_minmax(0,1fr)_auto] items-center gap-4 border-b border-line py-5 last:border-b-0 sm:grid-cols-[150px_minmax(0,1fr)_auto]">
-      <span className="text-[15px] font-semibold text-fg-2">{label}</span>
-      <span className={`truncate text-[19px] font-bold ${ROW_TONE[tone]}`}>{status}</span>
-      <span className="text-right text-[13px] tabular-nums text-fg-3">{value}</span>
+    <div className="grid grid-cols-[124px_minmax(0,1fr)_auto] items-center gap-4 border-b border-line py-5 last:border-b-0 sm:grid-cols-[150px_minmax(0,1fr)_auto] xl:grid-cols-[124px_minmax(0,1fr)_auto] xl:gap-3">
+      <span className="whitespace-nowrap text-[15px] font-semibold text-fg-2">{label}</span>
+      <span className={`truncate text-[19px] font-bold xl:text-[17px] ${ROW_TONE[tone]}`}>{status}</span>
+      <span className="whitespace-nowrap text-right text-[13px] tabular-nums text-fg-3">{value}</span>
     </div>
   );
 }
@@ -78,7 +78,7 @@ export function HomeHero({ item, nowMs }: { item: StudentRepoItemData; nowMs: nu
   const subject = item.preserveTitle ? `${item.assignmentTitle},` : item.weekNo !== null ? `${item.weekNo}주차 과제,` : `${item.assignmentTitle},`;
 
   return (
-    <section aria-label="이번 주 과제" className="grid grid-cols-1 items-center gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,500px)_auto] xl:gap-14">
+    <section aria-label="이번 주 과제" className="grid grid-cols-1 items-center gap-10 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] xl:gap-10">
       {/* 헤드라인 */}
       <div className="space-y-6">
         <h2 className="text-[34px] font-bold leading-[1.25] tracking-[-0.03em] text-fg sm:text-[40px]">
@@ -121,7 +121,7 @@ export function HomeHero({ item, nowMs }: { item: StudentRepoItemData; nowMs: nu
           status={commitRow.status}
           value={stats.analyzed ? `${stats.commit.current} / ${stats.commit.target}개` : `- / ${stats.commit.target}개`}
         />
-        <CheckRow label="README 키워드" tone={readmeRow.tone} status={readmeRow.status} value={readmeRow.value} />
+        <CheckRow label="README_키워드" tone={readmeRow.tone} status={readmeRow.status} value={readmeRow.value} />
         <CheckRow
           label="마감기한"
           tone={deadlineRow.tone}
@@ -135,7 +135,7 @@ export function HomeHero({ item, nowMs }: { item: StudentRepoItemData; nowMs: nu
         href={`/dashboard/${item.id}`}
         className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-brand px-6 py-3.5 text-[14px] font-semibold text-white transition hover:brightness-110"
       >
-        이번 주 분석 대시보드
+        이번주 분석 대시보드
         <ArrowRight className="h-4 w-4" />
       </Link>
     </section>
