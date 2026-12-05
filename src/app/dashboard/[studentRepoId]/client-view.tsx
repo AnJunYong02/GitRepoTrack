@@ -31,7 +31,7 @@ interface ClientDashboardViewProps {
 }
 
 const BTN =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-3 text-[13px] font-semibold transition disabled:opacity-50";
+  "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition disabled:opacity-50";
 const BTN_GRAY = `${BTN} bg-chip text-fg-2 hover:text-fg`;
 
 export function ClientDashboardView({ studentRepoId, isOrgOwner = false, initialData }: ClientDashboardViewProps) {
@@ -129,7 +129,7 @@ export function ClientDashboardView({ studentRepoId, isOrgOwner = false, initial
         </BackLink>
 
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
-          <div className="min-w-0 space-y-3">
+          <div className="min-w-0 flex-1 space-y-3">
             <h1 className="text-[34px] font-bold tracking-[-0.03em] text-fg sm:text-[42px]">
               {weekTitle(data.weekNo, data.assignment?.title || "과제")}
             </h1>
@@ -144,14 +144,14 @@ export function ClientDashboardView({ studentRepoId, isOrgOwner = false, initial
             </a>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 xl:pt-2">
+          <div className="flex flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap xl:pt-2">
             <button onClick={() => handleAnalyze(false)} disabled={loading} className={`${BTN} bg-brand text-white hover:brightness-110`}>
               <Play className="h-3.5 w-3.5" />
               분석하기
             </button>
             <button onClick={() => handleAnalyze(true)} disabled={loading} className={BTN_GRAY}>
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              GitHub 새로고침
+              해당 Repo 새로고침
             </button>
             {/* 본인 Repo ZIP 다운로드 */}
             <a href={`/api/repos/${studentRepoId}/archive`} className={BTN_GRAY} download>
@@ -161,7 +161,7 @@ export function ClientDashboardView({ studentRepoId, isOrgOwner = false, initial
             {data.assignment?.id && data.assignment?.ranking_mode !== "none" && (
               <Link href={`/assignments/${data.assignment.id}/leaderboard`} className={BTN_GRAY}>
                 <Trophy className="h-4 w-4 text-amber-500" />
-                실시간 순위표
+                순위표
               </Link>
             )}
           </div>
@@ -172,7 +172,7 @@ export function ClientDashboardView({ studentRepoId, isOrgOwner = false, initial
           <ReferenceNotice subject="이 분석 결과" variant="inline" />
           {(data.status?.stale || data.status?.fetched_at) && (
             <p className="shrink-0 text-[12px] text-fg-3 sm:pt-px">
-              {data.status?.stale && <span className="text-fg-2">최근 push 감지됨 · GitHub 새로고침으로 최신 반영 · </span>}
+              {data.status?.stale && <span className="text-fg-2">최근 push 감지됨 → 해당 Repo 새로고침으로 최신 반영<br/></span>}
               {data.status?.fetched_at && <>마지막 갱신 {formatKstDateTime(data.status.fetched_at, true)}</>}
             </p>
           )}

@@ -205,7 +205,7 @@ function CriteriaToggle({ exampleKeyword }: { exampleKeyword: string | null }) {
           <div className="ml-2 mt-4 space-y-3 border-l-2 border-line pl-4 text-[13px] leading-relaxed text-fg-2">
             {exampleKeyword && (
               <p>
-                📍 인식이 안 된 키워드가 있을시, README파일에 해당 문구 포함해 작성 → 다시 push하고 → <strong className="font-semibold text-fg">[GitHub 새로고침]</strong> 클릭
+                📍 인식이 안 된 키워드가 있을시, README파일에 해당 문구 포함해 작성 후 다시 Repo에 push <br/> <strong className="font-semibold text-fg"> → [해당 Repo 새로고침]</strong> 클릭
               </p>
             )}
             <p>

@@ -4,6 +4,10 @@ import type { Octokit } from "@octokit/rest";
 import type { InitialFile, PlannedStudent } from "@/lib/assignments/creation";
 import type { CreationPlan } from "@/lib/assignments/creation-plan";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import type { CreationStepDetail, CreationStepKey } from "@/lib/assignments/creation-progress";
+
+/** 진행 단계 알림 (과제 생성 화면의 진행률·로그용). 없으면 아무것도 하지 않는다 */
+export type CreationStepListener = (step: CreationStepKey, detail?: CreationStepDetail) => void;
 
 export interface CreationResult {
   studentNo: string;
@@ -48,17 +52,27 @@ export function isPlanRepository(
 
 /** Create one repository, register the mapping, seed one commit and invite its student.
  * The mapping is stored right after creation so retries only reuse repositories created by this plan.
+ * onStep은 각 단계를 시작할 때 호출된다 (실패해도 생성 흐름에 영향을 주지 않음).
  */
 export async function createAssignmentRepo(
   octokit: Octokit,
   plan: CreationPlan,
   student: PlannedStudent,
   files: InitialFile[],
+  onStep?: CreationStepListener,
 ): Promise<CreationResult> {
+  const notify: CreationStepListener = (step, detail) => {
+    try {
+      onStep?.(step, detail);
+    } catch {
+      // 진행 알림 실패(스트림 끊김 등)는 저장소 생성을 막지 않는다
+    }
+  };
   const owner = plan.org_name;
   const repo = student.repoName;
   const legacyMarker = legacyRepoMarker(plan.assignment_id, student.studentNo);
   try {
+    notify("account");
     const { data: account } = await octokit.rest.users.getByUsername({
       username: student.githubLogin,
     });
@@ -87,9 +101,11 @@ export async function createAssignmentRepo(
         throw new Error(
           "같은 이름의 기존 저장소가 있습니다. 다른 이름으로 새 과제를 생성하세요.",
         );
+      notify("repo", { reused: true });
       repository = result.data;
     } catch (error) {
       if ((error as { status?: number }).status !== 404) throw error;
+      notify("repo");
       try {
         // About(description)은 비워 둔다 — 소유 판별은 DB 매핑(repo_id)으로 한다.
         const { data } = await octokit.rest.repos.createInOrg({
@@ -109,6 +125,7 @@ export async function createAssignmentRepo(
       }
     }
 
+    notify("link");
     // 생성 직후 매핑을 먼저 저장해야 이후 단계가 실패해도 재시도 때 이 저장소를 알아볼 수 있다.
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
@@ -147,9 +164,11 @@ export async function createAssignmentRepo(
     if (statusError)
       throw new Error("과제 분석 상태 저장에 실패했습니다. 다시 시도하세요.");
 
+    notify("files", { count: files.length });
     await seedFiles(octokit, owner, repo, plan, files);
     if (repository.default_branch !== "main")
       await octokit.rest.repos.update({ owner, repo, default_branch: "main" });
+    notify("invite");
     await octokit.rest.repos.addCollaborator({
       owner,
       repo,

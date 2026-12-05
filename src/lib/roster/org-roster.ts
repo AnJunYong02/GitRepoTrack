@@ -74,3 +74,77 @@ export async function replaceOrgRoster(
   if (error) throw new Error(`학생 명단을 저장하지 못했습니다: ${error.message}`);
   return typeof data === "number" ? data : rows.length;
 }
+
+/** 이미 명단에 있는 학번을 추가하려 할 때 (409 응답용) */
+export class RosterDuplicateError extends Error {
+  constructor() {
+    super("이미 명단에 등록된 학번입니다.");
+    this.name = "RosterDuplicateError";
+  }
+}
+
+/** 학생 한 명 추가 (기존 명단은 그대로, 같은 학번이 있으면 RosterDuplicateError) */
+export async function addOrgStudent(
+  org: string,
+  student: { studentNo: string; name: string; githubLogin: string | null },
+  userId: string | null
+): Promise<void> {
+  const { error } = await supabaseAdmin.from("org_students").insert({
+    org_name: orgRosterKey(org),
+    student_no: student.studentNo,
+    name: student.name,
+    github_login: student.githubLogin,
+    emails: [],
+    uploaded_by: userId,
+  });
+  if (error?.code === "23505") throw new RosterDuplicateError();
+  if (error) throw new Error(`학생을 저장하지 못했습니다: ${error.message}`);
+}
+
+/** 학번 목록으로 명단에서 삭제. 실제로 지운 인원 수 반환 (이미 만든 과제 저장소는 건드리지 않는다) */
+export async function deleteOrgStudents(org: string, studentNos: string[]): Promise<number> {
+  if (studentNos.length === 0) return 0;
+  const { data, error } = await supabaseAdmin
+    .from("org_students")
+    .delete()
+    .eq("org_name", orgRosterKey(org))
+    .in("student_no", studentNos)
+    .select("student_no");
+  if (error) throw new Error(`학생을 삭제하지 못했습니다: ${error.message}`);
+  return data?.length ?? 0;
+}
+
+/** 수정할 학생이 명단에 없을 때 (404 응답용) */
+export class RosterNotFoundError extends Error {
+  constructor() {
+    super("명단에서 해당 학생을 찾을 수 없습니다. 새로고침 후 다시 시도해주세요.");
+    this.name = "RosterNotFoundError";
+  }
+}
+
+/**
+ * 학생 한 명 정보 수정 (학번 변경 가능). 이메일은 화면에 없으므로 그대로 둔다.
+ * 바꾼 학번이 이미 있으면 RosterDuplicateError, 원래 학번이 없으면 RosterNotFoundError
+ */
+export async function updateOrgStudent(
+  org: string,
+  originalStudentNo: string,
+  student: { studentNo: string; name: string; githubLogin: string | null },
+  userId: string | null
+): Promise<void> {
+  const { data, error } = await supabaseAdmin
+    .from("org_students")
+    .update({
+      student_no: student.studentNo,
+      name: student.name,
+      github_login: student.githubLogin,
+      uploaded_by: userId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("org_name", orgRosterKey(org))
+    .eq("student_no", originalStudentNo)
+    .select("student_no");
+  if (error?.code === "23505") throw new RosterDuplicateError();
+  if (error) throw new Error(`학생 정보를 수정하지 못했습니다: ${error.message}`);
+  if (!data || data.length === 0) throw new RosterNotFoundError();
+}
