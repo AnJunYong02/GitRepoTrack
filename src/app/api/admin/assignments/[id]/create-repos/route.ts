@@ -13,6 +13,7 @@ import {
 import { createAssignmentRepo } from "@/lib/github/create-assignment-repo";
 import { safeRevalidateTag } from "@/lib/cache/shared-cache";
 import { orgReposTag } from "@/lib/cache/cache-keys";
+import type { CreationStreamEvent } from "@/lib/assignments/creation-progress";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -61,6 +62,47 @@ export async function POST(
     if (!student)
       throw new CreationError("이 과제의 생성 대상에 없는 학생입니다.");
     const octokit = await getInstallationOctokit(plan.org_name);
+
+    // 과제 생성 화면은 Accept: application/x-ndjson으로 단계별 진행 이벤트를 받는다.
+    // 사전 검사 오류는 위에서 JSON + 상태 코드로 끝났으므로, 여기부터는 진행 이벤트와 마지막 결과만 보낸다.
+    if (req.headers.get("Accept")?.includes("application/x-ndjson")) {
+      const encoder = new TextEncoder();
+      const send = (
+        controller: ReadableStreamDefaultController<Uint8Array>,
+        event: CreationStreamEvent,
+      ) => controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          const result = await createAssignmentRepo(
+            octokit,
+            plan,
+            student,
+            files,
+            (step, detail) =>
+              send(controller, {
+                type: "step",
+                studentNo: student.studentNo,
+                step,
+                detail,
+              }),
+          );
+          safeRevalidateTag(orgReposTag(plan.org_name));
+          try {
+            send(controller, { type: "result", result });
+            controller.close();
+          } catch {
+            // 클라이언트가 먼저 연결을 끊은 경우: 저장소 생성 결과는 DB에 남아 재시도로 이어진다
+          }
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "application/x-ndjson; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+        },
+      });
+    }
+
     const result = await createAssignmentRepo(octokit, plan, student, files);
     safeRevalidateTag(orgReposTag(plan.org_name));
     return NextResponse.json({ result });
