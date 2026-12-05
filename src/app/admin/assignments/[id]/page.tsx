@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Download, Trophy } from "lucide-react";
+import { Download } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { checkIsUserOwnerOfOrg } from "@/lib/org/active-org";

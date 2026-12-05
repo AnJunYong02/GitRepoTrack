@@ -172,7 +172,7 @@ export function ClientDashboardView({ studentRepoId, isOrgOwner = false, initial
           <ReferenceNotice subject="이 분석 결과" variant="inline" />
           {(data.status?.stale || data.status?.fetched_at) && (
             <p className="shrink-0 text-[12px] text-fg-3 sm:pt-px">
-              {data.status?.stale && <span className="text-fg-2">최근 push 감지됨 → GitHub 새로고침으로 최신 반영<br/></span>}
+              {data.status?.stale && <span className="text-fg-2">최근 push 감지됨 → 해당 Repo 새로고침으로 최신 반영<br/></span>}
               {data.status?.fetched_at && <>마지막 갱신 {formatKstDateTime(data.status.fetched_at, true)}</>}
             </p>
           )}
