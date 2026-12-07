@@ -384,7 +384,7 @@ export default async function LeaderboardPage({
           ))}
         </ol>
         <p className="text-[12px] text-fg-3">
-          * 3가지 조건을 모두 최초로 충족한 시각이 빠른 순서대로 1위, 2위, 3위… 순위가 부여됩니다.
+          📍 3가지 조건을 모두 최초로 충족한 시각이 빠른 순서대로 1위, 2위, 3위… 순위를 부여
         </p>
       </section>
     </div>
