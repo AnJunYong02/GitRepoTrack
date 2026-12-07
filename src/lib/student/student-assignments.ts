@@ -191,6 +191,25 @@ export function countStatuses(items: Pick<StudentRepoItemData, "hasSnapshot" | "
   return counts;
 }
 
+export interface StatusShares {
+  total: number;
+  satisfiedPct: number;
+  unmetPct: number;
+  pendingPct: number;
+}
+
+/** 상태별 개수 → 전체 대비 비율(%, 반올림). 과제가 없으면 모두 0 */
+export function statusShares(counts: StudentStatusCounts): StatusShares {
+  const total = counts.satisfied + counts.unmet + counts.pending;
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
+  return {
+    total,
+    satisfiedPct: pct(counts.satisfied),
+    unmetPct: pct(counts.unmet),
+    pendingPct: pct(counts.pending),
+  };
+}
+
 /**
  * 이번 주 과제: 마감이 아직 안 지난 과제 중 마감이 가장 가까운 것.
  * 모두 지났거나 마감이 없으면 목록 첫 번째(가장 최신 과제).
