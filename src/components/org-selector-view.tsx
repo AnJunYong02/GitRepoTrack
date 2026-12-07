@@ -13,8 +13,8 @@ import {
   PlusCircle,
   CheckCircle2,
   Trash2,
-  Info,
 } from "lucide-react";
+import { OrgAccessHelp } from "@/components/org-access-help";
 import { createClient } from "@/lib/supabase/client";
 import type { OrganizationOption } from "@/lib/org/active-org";
 
@@ -214,7 +214,6 @@ export function OrgSelectorView({
           </p>
         )}
 
-        <p className="text-[12px] text-fg-3">GitHub에서 과목 조직을 만든 뒤 ‘GitHub 다시 연결’을 눌러 등록하세요.</p>
         {/* Organization 행 목록 */}
         <ul className="divide-y divide-line border-y border-line">
           {organizations.length === 0 ? (
@@ -253,18 +252,8 @@ export function OrgSelectorView({
           )}
         </ul>
 
-        <p className="flex items-start gap-2 text-[12px] leading-relaxed text-fg-3">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>
-            속한 Organization이 목록에 없다면, 해당 Organization이 외부 앱 접근을 제한하고 있기 때문입니다.
-            <br />
-            GitHub → Settings → Applications → Authorized OAuth Apps에서 이 서비스를 선택한 뒤{" "}
-            <strong className="font-semibold text-fg-2">Organization access</strong>에서{" "}
-            <strong className="font-semibold text-fg-2">Grant</strong>(Owner) 또는{" "}
-            <strong className="font-semibold text-fg-2">Request</strong>(Member)를 누르고, 위의{" "}
-            <strong className="font-semibold text-fg-2">GitHub 다시 연결</strong>을 눌러주세요.
-          </span>
-        </p>
+        {/* 목록에 없는 org: 접근 허용 방법을 단계별 토글로 안내 */}
+        <OrgAccessHelp />
       </section>
 
       {/* 등록된 Organization */}
