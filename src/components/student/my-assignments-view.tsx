@@ -6,12 +6,14 @@ import { ArrowRight, Check, ChevronDown, Search } from "lucide-react";
 import {
   getDeadlineMark,
   getItemStatus,
+  statusShares,
   weekTitle,
   type ItemStatus,
   type StudentRepoItemData,
   type StudentStatusCounts,
 } from "@/lib/student/student-assignments";
 import { formatKstDateTime, kstDaysUntil } from "@/lib/student/time-utils";
+import { CountUp } from "@/components/count-up";
 
 type Tab = "all" | ItemStatus;
 type SortKey = "deadlineDesc" | "deadlineAsc" | "week";
@@ -29,6 +31,8 @@ const DOT: Record<ItemStatus, string> = {
 };
 
 interface MyAssignmentsViewProps {
+  /** 요약 라벨에 표시할 활성 org 이름 */
+  activeOrg: string;
   items: StudentRepoItemData[];
   counts: StudentStatusCounts;
   currentId: string | null;
@@ -42,14 +46,12 @@ function deadlineSortMs(item: StudentRepoItemData): number {
 }
 
 /** 내 과제 화면: 요약 숫자 · 진행률 · 탭/검색/정렬 · 그룹별 과제 행 */
-export function MyAssignmentsView({ items, counts, currentId, nowMs }: MyAssignmentsViewProps) {
+export function MyAssignmentsView({ activeOrg, items, counts, currentId, nowMs }: MyAssignmentsViewProps) {
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("deadlineDesc");
 
-  const total = items.length;
-  const satisfiedPct = total > 0 ? Math.round((counts.satisfied / total) * 100) : 0;
-  const unmetPct = total > 0 ? Math.round((counts.unmet / total) * 100) : 0;
+  const { total, satisfiedPct, unmetPct, pendingPct } = statusShares(counts);
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -86,24 +88,28 @@ export function MyAssignmentsView({ items, counts, currentId, nowMs }: MyAssignm
 
   return (
     <div className="space-y-10">
-      {/* 요약 숫자 + 전체 진행률 */}
-      <section aria-label="과제 요약" className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex gap-14">
-          <BigStat value={counts.satisfied} label="충족" className="text-brand" />
-          <BigStat value={counts.unmet} label="보완 필요" className="text-danger" />
-          {counts.pending > 0 && <BigStat value={counts.pending} label="분석 필요" className="text-fg-3" />}
-        </div>
-        <div className="w-full space-y-3 pt-4 lg:w-[440px]">
-          <div className="flex items-center justify-between text-[12px]">
-            <span className="text-fg-2">전체 진행률</span>
-            <span className="font-semibold text-brand">
+      {/* 과제 진행률 + 상태별 숫자 */}
+      <section
+        aria-label="과제 요약"
+        className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between lg:gap-12"
+      >
+        <div className="w-full min-w-0 lg:max-w-[600px] lg:flex-1">
+          <p className="flex min-w-0 items-center gap-2.5 text-[17px] font-semibold text-lilac-ink">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-lilac-ink" aria-hidden />
+            <span className="truncate">
+              {activeOrg}
+            </span>
+          </p>
+          <div className="mt-6 flex items-center justify-between gap-4">
+            <span className="text-[14px] font-semibold text-fg">과제 진행률</span>
+            <span className="text-[13px] font-bold text-brand">
               {total}개 중 {counts.satisfied}개 충족 · {satisfiedPct}%
             </span>
           </div>
           <div
-            className="flex h-1.5 w-full overflow-hidden rounded-full bg-line"
+            className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-line"
             role="progressbar"
-            aria-label="전체 진행률"
+            aria-label="과제 진행률"
             aria-valuenow={satisfiedPct}
             aria-valuemin={0}
             aria-valuemax={100}
@@ -111,6 +117,11 @@ export function MyAssignmentsView({ items, counts, currentId, nowMs }: MyAssignm
             <div className="h-full bg-brand" style={{ width: `${satisfiedPct}%` }} />
             <div className="h-full bg-danger" style={{ width: `${unmetPct}%` }} />
           </div>
+        </div>
+        <div className="grid grid-cols-3 divide-x divide-line lg:border-l lg:border-line">
+          <BigStat value={counts.satisfied} label="충족" status="satisfied" pct={satisfiedPct} />
+          <BigStat value={counts.unmet} label="보완 필요" status="unmet" pct={unmetPct} />
+          <BigStat value={counts.pending} label="분석 필요" status="pending" pct={pendingPct} />
         </div>
       </section>
 
@@ -189,11 +200,28 @@ export function MyAssignmentsView({ items, counts, currentId, nowMs }: MyAssignm
   );
 }
 
-function BigStat({ value, label, className }: { value: number; label: string; className: string }) {
+// 상태별 큰 숫자 색 (분석 필요는 회색)
+const STAT_TEXT: Record<ItemStatus, string> = {
+  satisfied: "text-brand",
+  unmet: "text-danger",
+  pending: "text-fg-3",
+};
+
+/** 상태 한 칸: ● 라벨 → 큰 숫자 + "개" → 전체 대비 비율 미니 바 */
+function BigStat({ value, label, status, pct }: { value: number; label: string; status: ItemStatus; pct: number }) {
   return (
-    <div>
-      <p className={`text-[44px] font-bold leading-none tracking-tight tabular-nums ${className}`}>{value}</p>
-      <p className="mt-3 text-[13px] text-fg-2">{label}</p>
+    <div className="min-w-0 px-4 first:pl-0 sm:px-7 lg:w-[180px] lg:first:pl-7">
+      <p className="flex items-center gap-2 text-[12px] font-medium text-fg-2">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[status]}`} aria-hidden />
+        {label}
+      </p>
+      <p className={`mt-3 flex items-baseline gap-0.5 ${STAT_TEXT[status]}`}>
+        <CountUp value={value} className="text-[44px] font-extrabold leading-none tracking-tight tabular-nums" />
+        <span className="text-[15px] font-medium text-fg-3">개</span>
+      </p>
+      <div className="mt-3 h-[3px] w-full overflow-hidden rounded-full bg-line">
+        <div className={`h-full rounded-full ${DOT[status]}`} style={{ width: `${pct}%` }} />
+      </div>
     </div>
   );
 }

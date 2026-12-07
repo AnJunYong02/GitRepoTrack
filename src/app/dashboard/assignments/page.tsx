@@ -43,7 +43,7 @@ export default async function MyAssignmentsPage({
       {!data.studentNo ? (
         <StudentNoBanner activeOrg={activeOrg} />
       ) : (
-        <MyAssignmentsView items={data.items} counts={data.counts} currentId={data.current?.id ?? null} nowMs={Date.now()} />
+        <MyAssignmentsView activeOrg={activeOrg} items={data.items} counts={data.counts} currentId={data.current?.id ?? null} nowMs={Date.now()} />
       )}
     </StudentShell>
   );
