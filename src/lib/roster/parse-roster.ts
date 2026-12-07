@@ -1,5 +1,5 @@
 /**
- * 학생 명단 CSV 파서 (순수 함수).
+ * 학생 명단 파서 (순수 함수). CSV·Excel 모두 행 배열로 바꾼 뒤 parseRosterRows로 검증한다.
  * DB 저장·조회는 server-only 모듈인 org-roster.ts에서 담당한다.
  */
 
@@ -30,7 +30,7 @@ const EMAIL_KEYWORDS = ["이메일", "email", "메일"];
 
 const STUDENT_NO_PATTERN = /^[0-9]{6,10}$/;
 // GitHub 아이디: 영문/숫자/하이픈, 최대 39자, 하이픈으로 시작 불가
-const GITHUB_LOGIN_PATTERN = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,38})$/;
+export const GITHUB_LOGIN_PATTERN = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,38})$/;
 const EMAIL_PATTERN = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
 function normalizeHeader(value: string): string {
@@ -97,16 +97,30 @@ export function normalizeGithubLogin(value: string): string {
     .trim();
 }
 
+/**
+ * CSV 텍스트 → 학생 목록. 행 분리만 하고 검증은 parseRosterRows에 맡긴다.
+ */
 export function parseRosterCsv(rawText: string): RosterParseResult {
   // UTF-8 BOM 제거 (엑셀에서 저장한 CSV)
-  const text = rawText.replace(/^﻿/, "");
-  const rows = splitCsvRows(text).filter((r) => r.some((cell) => cell.trim() !== ""));
+  const text = rawText.replace(/^\uFEFF/, "");
+  return parseRosterRows(splitCsvRows(text));
+}
+
+/**
+ * 행 배열(CSV·Excel 공통 중간 형태) → 학생 목록 (순수 함수).
+ * 첫 번째 비어 있지 않은 행을 헤더로 보고, 오류의 line은 빈 행을 포함한 원래 행 번호(1부터)다.
+ * 그래서 Excel 화면의 행 번호와 오류 메시지가 일치한다.
+ */
+export function parseRosterRows(rawRows: string[][]): RosterParseResult {
+  const rows = rawRows
+    .map((cells, idx) => ({ cells, line: idx + 1 }))
+    .filter((r) => r.cells.some((cell) => (cell ?? "").trim() !== ""));
 
   if (rows.length === 0) {
-    return { students: [], errors: [{ line: 1, reason: "CSV 내용이 비어 있습니다." }] };
+    return { students: [], errors: [{ line: 1, reason: "파일 내용이 비어 있습니다." }] };
   }
 
-  const header = rows[0].map(normalizeHeader);
+  const header = rows[0].cells.map((h) => normalizeHeader(h ?? ""));
   const studentNoIdx = header.findIndex((h) => STUDENT_NO_HEADERS.includes(h));
   const nameIdx = header.findIndex((h) => NAME_HEADERS.includes(h));
   const githubIdx = header.findIndex((h) => GITHUB_KEYWORDS.some((k) => h.includes(k)));
@@ -118,7 +132,7 @@ export function parseRosterCsv(rawText: string): RosterParseResult {
   if (studentNoIdx === -1) {
     return {
       students: [],
-      errors: [{ line: 1, reason: "첫 줄(헤더)에서 '학번' 열을 찾지 못했습니다." }],
+      errors: [{ line: rows[0].line, reason: "헤더 행에서 '학번' 열을 찾지 못했습니다." }],
     };
   }
 
@@ -126,8 +140,7 @@ export function parseRosterCsv(rawText: string): RosterParseResult {
   const errors: RosterParseError[] = [];
   const seen = new Set<string>();
 
-  rows.slice(1).forEach((cells, idx) => {
-    const line = idx + 2; // 헤더가 1번째 줄
+  rows.slice(1).forEach(({ cells, line }) => {
     const studentNo = (cells[studentNoIdx] || "").trim();
     const name = nameIdx >= 0 ? (cells[nameIdx] || "").trim() : "";
     const githubRaw = githubIdx >= 0 ? normalizeGithubLogin(cells[githubIdx] || "") : "";

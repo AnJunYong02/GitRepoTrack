@@ -9,7 +9,7 @@ import { buildAdminSidebar } from "@/lib/admin/admin-sidebar";
 import { StudentShell } from "@/components/student/student-shell";
 import { StudentRosterManager } from "@/components/admin/student-roster-manager";
 
-/** 관리자 "학생 관리": org별 학생 명단(학번·이름·GitHub ID) CSV 업로드 + 목록 */
+/** 관리자 "학생 관리": org별 학생 명단(학번·이름·GitHub ID) Excel/CSV 업로드·양식 다운로드 + 목록 */
 export default async function AdminStudentsPage({
   searchParams,
 }: {

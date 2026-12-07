@@ -33,6 +33,16 @@ import {
   kstLocalInputToIso,
 } from "@/lib/admin/deadline-input";
 import type { CreationResult } from "@/lib/github/create-assignment-repo";
+import {
+  creationProgressPercent,
+  creationStepIndex,
+  creationStepLabel,
+  CREATION_STEPS,
+  formatElapsed,
+  formatLogTime,
+  splitNdjson,
+  type CreationStreamEvent,
+} from "@/lib/assignments/creation-progress";
 import { AdminPageHeader } from "./admin-page-header";
 import { ResizableSplitLayout } from "./resizable-split-layout";
 import { DeadlineField, KeywordEditor, MinCommitsField } from "./criteria-fields";
@@ -51,6 +61,15 @@ interface StudentRow {
   name: string;
   githubLogin: string | null;
 }
+interface CreationLog {
+  id: number;
+  time: string;
+  text: string;
+  tone: "info" | "ok" | "error";
+}
+/** 로그는 최근 줄만 화면에 둔다 (학생 수가 많아도 DOM이 커지지 않게) */
+const MAX_LOGS = 300;
+
 interface Props {
   org: string;
   initialStudents: StudentRow[];
@@ -110,6 +129,14 @@ export function AssignmentCreationForm({
   const [running, setRunning] = useState(false);
   const [assignmentId, setAssignmentId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, CreationResult>>({});
+  // 진행 상황 표시: 실시간 로그 + 현재 학생·단계 + 경과 시간
+  const [logs, setLogs] = useState<CreationLog[]>([]);
+  const [current, setCurrent] = useState<{ studentNo: string; stepIndex: number } | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const logId = useRef(0);
+  const logBoxRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
   const requestId = useRef<string | null>(null);
   const planRef = useRef<{
     settings: CreationSettings;
@@ -125,6 +152,7 @@ export function AssignmentCreationForm({
   const repoName = (student: StudentRow) =>
     buildStudentRepoFromConvention(repoConvention, student.githubLogin ?? "");
   const failed = Object.values(results).filter((result) => !result.ok);
+  const okResultCount = Object.values(results).filter((result) => result.ok).length;
   const complete =
     Boolean(assignmentId) &&
     targets.length > 0 &&
@@ -186,6 +214,25 @@ export function AssignmentCreationForm({
       setRefreshingRoster(false);
     }
   };
+
+  const pushLog = (text: string, tone: CreationLog["tone"] = "info") => {
+    const entry = { id: ++logId.current, time: formatLogTime(new Date()), text, tone };
+    setLogs((prev) => [...prev, entry].slice(-MAX_LOGS));
+  };
+
+  // 생성 중에만 경과 시간을 1초마다 갱신
+  useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
+  // 새 로그가 생기면 아래로 스크롤 (사용자가 위로 올려 두었으면 그대로 둔다)
+  useEffect(() => {
+    const box = logBoxRef.current;
+    if (box && stickToBottom.current) box.scrollTop = box.scrollHeight;
+  }, [logs]);
 
   useEffect(() => {
     if (complete || (!running && !planRef.current)) return;
@@ -249,6 +296,12 @@ export function AssignmentCreationForm({
     inFlight.current = true;
     setRunning(true);
     setError("");
+    const runStartedAt = Date.now();
+    setStartedAt(runStartedAt);
+    stickToBottom.current = true;
+    const retrying = Boolean(planRef.current);
+    // 학생 요청 실패는 그 자리에서 로그를 남기므로, 바깥 catch에서 같은 메시지를 다시 찍지 않는다
+    let errorLogged = false;
     try {
       if (!planRef.current) {
         const deadlineAt = kstLocalInputToIso(deadline);
@@ -301,7 +354,13 @@ export function AssignmentCreationForm({
       }
       const plan = planRef.current;
       let id = assignmentId;
+      pushLog(
+        retrying
+          ? "미완료 학생을 다시 시도합니다."
+          : `과제 생성을 시작합니다. (학생 ${plan.students.length}명)`,
+      );
       if (!id) {
+        pushLog("과제 설정 저장 중…");
         const response = await fetch(
           `/api/admin/repo-provisioning?org=${encodeURIComponent(org)}`,
           {
@@ -315,29 +374,78 @@ export function AssignmentCreationForm({
           throw new Error(data.error || "과제를 준비하지 못했습니다.");
         id = data.assignmentId as string;
         setAssignmentId(id);
+        pushLog("과제 준비 완료", "ok");
       }
-      for (const student of plan.students) {
+      const total = plan.students.length;
+      let okCount = plan.students.filter((s) => results[s.studentNo]?.ok).length;
+      let failCount = 0;
+      for (const [index, student] of plan.students.entries()) {
         if (results[student.studentNo]?.ok) continue;
+        const who = [student.studentNo, students.find((s) => s.studentNo === student.studentNo)?.name]
+          .filter(Boolean)
+          .join(" ");
+        pushLog(`▶ ${who} (${index + 1}/${total}) · ${student.repoName}`);
+        setCurrent({ studentNo: student.studentNo, stepIndex: -1 });
         try {
           const response = await fetch(
             `/api/admin/assignments/${id}/create-repos`,
             {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                // 단계별 진행 이벤트(NDJSON)를 받는다
+                Accept: "application/x-ndjson",
+              },
               body: JSON.stringify({
                 studentNo: student.studentNo,
                 files: plan.files,
               }),
             },
           );
-          const data = await response.json();
-          if (!response.ok)
+          if (!response.ok) {
+            // 사전 검사 오류는 JSON으로 온다
+            const data = await response.json().catch(() => ({}));
             throw new Error(data.error || "저장소 생성에 실패했습니다.");
+          }
+          let result: CreationResult | null = null;
+          const reader = response.body?.getReader();
+          if (!reader) throw new Error("진행 상황을 받을 수 없습니다. 다시 시도하세요.");
+          const decoder = new TextDecoder();
+          let buffer = "";
+          for (;;) {
+            const { done, value } = await reader.read();
+            const parsed = splitNdjson<CreationStreamEvent>(
+              buffer,
+              done ? decoder.decode() + "\n" : decoder.decode(value, { stream: true }),
+            );
+            buffer = parsed.rest;
+            for (const event of parsed.events) {
+              if (event.type === "step") {
+                setCurrent({ studentNo: student.studentNo, stepIndex: creationStepIndex(event.step) });
+                pushLog(`   ${creationStepLabel(event.step, event.detail)}`);
+              } else if (event.type === "result") {
+                result = event.result;
+              }
+            }
+            if (done) break;
+          }
+          if (!result)
+            throw new Error("연결이 끊겨 결과를 받지 못했습니다. 다시 시도하세요.");
+          const finished = result;
           setResults((current) => ({
             ...current,
-            [student.studentNo]: data.result,
+            [student.studentNo]: finished,
           }));
+          if (finished.ok) {
+            okCount += 1;
+            pushLog(`✓ ${who} 생성·초대 완료`, "ok");
+          } else {
+            failCount += 1;
+            pushLog(`✕ ${who} 실패: ${finished.error ?? "알 수 없는 오류"}`, "error");
+          }
         } catch (error) {
+          pushLog(`✕ ${who} 실패: ${(error as Error).message}`, "error");
+          errorLogged = true;
           setResults((current) => ({
             ...current,
             [student.studentNo]: {
@@ -350,10 +458,27 @@ export function AssignmentCreationForm({
           throw error;
         }
       }
+      const elapsed = formatElapsed((Date.now() - runStartedAt) / 1000);
+      if (failCount === 0 && okCount === total) {
+        pushLog(`모든 저장소를 만들었어요. (${okCount}/${total}명, ${elapsed})`, "ok");
+      } else {
+        pushLog(
+          `완료 ${okCount}명 · 실패 ${failCount}명 (${elapsed}) — "미완료 학생 다시 시도"로 이어서 진행할 수 있어요.`,
+          "error",
+        );
+      }
       router.refresh();
     } catch (error) {
       setError((error as Error).message);
+      pushLog(
+        errorLogged
+          ? '생성을 멈췄어요. 원인을 확인한 뒤 "미완료 학생 다시 시도"를 눌러 주세요.'
+          : `중단됨: ${(error as Error).message}`,
+        "error",
+      );
     } finally {
+      setCurrent(null);
+      setNow(Date.now());
       setRunning(false);
       inFlight.current = false;
     }
@@ -418,6 +543,9 @@ export function AssignmentCreationForm({
             <span className={FIELD_LABEL}>
               GitHub 레포 이름
             </span>
+            <span className={`block ${FIELD_HINT}`}>
+                📍 레포 이름은 영문, 숫자, 마침표(.), 밑줄(_), 하이픈(-)만 가능
+            </span>
             <input
               required
               value={repoBase}
@@ -434,8 +562,8 @@ export function AssignmentCreationForm({
             <span className={FIELD_LABEL}>
                 과제 이름
             </span>
-              <span className={`block ${FIELD_HINT}`}>
-                📍 사이트에 표시될 과제 이름임
+            <span className={`block ${FIELD_HINT}`}>
+                📍 GitRepoTrack 사이트에 표시될 과제 이름
             </span>
             <input
               required
@@ -731,7 +859,7 @@ export function AssignmentCreationForm({
           <h2 className={SECTION_TITLE}>GitHub 레포 이름 미리보기</h2>
           <label className="block space-y-2">
             <span className={`block ${FIELD_HINT}`}>
-              📍 공통 이름 규칙, 수정시 모든 레포에 반영 됨
+              📍 공통 이름 규칙으로 수정시, 모든 레포에 이름 반영 됨
             </span>
             <input
               aria-label="공통 레포 이름 규칙"
@@ -740,10 +868,10 @@ export function AssignmentCreationForm({
               className={`${INPUT} font-mono`}
               onChange={(event) => setCustomConvention(event.target.value)}
             />
-          </label>
-          <p className={FIELD_HINT}>
+          </label><p className={FIELD_HINT}>
             📍 각 레포 끝에 학생별 GitHub 아이디가 자동으로 붙음
-          </p>
+        </p>
+
         </section>
       </fieldset>
 
@@ -753,6 +881,36 @@ export function AssignmentCreationForm({
           <strong className="text-fg">{targets.length}개</strong>를 만들고 각
           학생을 collaborator로 초대합니다.
         </p>
+        {logs.length > 0 && (
+          <CreationProgressPanel
+            percent={creationProgressPercent({
+              total: targets.length,
+              doneCount: okResultCount,
+              currentStepIndex: current?.stepIndex,
+            })}
+            doneCount={okResultCount}
+            total={targets.length}
+            failedCount={failed.length}
+            running={running}
+            elapsed={startedAt ? formatElapsed((now - startedAt) / 1000) : null}
+            currentText={
+              running
+                ? current
+                  ? `${[current.studentNo, students.find((s) => s.studentNo === current.studentNo)?.name]
+                      .filter(Boolean)
+                      .join(" ")} — ${
+                      current.stepIndex >= 0 ? CREATION_STEPS[current.stepIndex].label : "준비 중…"
+                    }`
+                  : "과제 준비 중…"
+                : null
+            }
+            logs={logs}
+            logBoxRef={logBoxRef}
+            onLogScroll={(box) => {
+              stickToBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+            }}
+          />
+        )}
         {Object.values(results).length > 0 && (
           <ul className="divide-y divide-line border-y border-line text-[14px]">
             {Object.values(results).map((result) => (
@@ -804,7 +962,7 @@ export function AssignmentCreationForm({
             >
               {running && <Loader2 className="h-4 w-4 animate-spin" />}
               {running
-                ? `생성 중… ${Object.values(results).filter((result) => result.ok).length}/${targets.length}`
+                ? `생성 중… ${okResultCount}/${targets.length}`
                 : locked
                   ? "미완료 학생 다시 시도"
                   : "과제 생성"}
@@ -826,6 +984,8 @@ export function AssignmentCreationForm({
                 planRef.current = null;
                 requestId.current = null;
                 setResults({});
+                setLogs([]);
+                setStartedAt(null);
                 setError("");
                 setRunning(false);
               }}
@@ -897,3 +1057,83 @@ export function AssignmentCreationForm({
     </div>
   );
 }
+
+/** 과제 생성 진행 패널: 진행률 바 + 현재 단계 + 실시간 로그 */
+function CreationProgressPanel({
+  percent,
+  doneCount,
+  total,
+  failedCount,
+  running,
+  elapsed,
+  currentText,
+  logs,
+  logBoxRef,
+  onLogScroll,
+}: {
+  percent: number;
+  doneCount: number;
+  total: number;
+  failedCount: number;
+  running: boolean;
+  elapsed: string | null;
+  currentText: string | null;
+  logs: CreationLog[];
+  logBoxRef: React.RefObject<HTMLDivElement | null>;
+  onLogScroll: (box: HTMLDivElement) => void;
+}) {
+  return (
+    <div className="space-y-3 rounded-xl bg-chip/40 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[13px]">
+        <span className="font-bold tabular-nums text-fg">{percent}%</span>
+        <span className="tabular-nums text-fg-2">
+          {doneCount}/{total}명 완료
+          {failedCount > 0 && <span className="text-danger"> · 실패 {failedCount}명</span>}
+          {elapsed && <> · 경과 {elapsed}</>}
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="저장소 생성 진행률"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-2.5 overflow-hidden rounded-full bg-line"
+      >
+        <div
+          className={`h-full rounded-full bg-brand transition-[width] duration-500 ease-out ${
+            running ? "animate-pulse" : ""
+          }`}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      {currentText && (
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-fg">
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-brand" />
+          <span className="truncate">{currentText}</span>
+        </p>
+      )}
+      <div
+        ref={logBoxRef}
+        onScroll={(e) => onLogScroll(e.currentTarget)}
+        role="log"
+        aria-live="polite"
+        aria-label="저장소 생성 로그"
+        className="max-h-56 overflow-y-auto rounded-lg bg-canvas px-3 py-2 font-mono text-[12px] leading-relaxed"
+      >
+        {logs.map((log) => (
+          <div
+            key={log.id}
+            className={`flex gap-3 whitespace-pre-wrap ${
+              log.tone === "ok" ? "text-brand" : log.tone === "error" ? "text-danger" : "text-fg-2"
+            }`}
+          >
+            <span className="shrink-0 text-fg-3">{log.time}</span>
+            <span className="min-w-0 break-words">{log.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+

@@ -13,12 +13,12 @@ export function DeadlineCountdown({ deadlineAt, commitDates }: DeadlineCountdown
       : null;
 
   return (
-    <div className="space-y-5" aria-label="마감 준수">
-      <h2 className="text-[18px] font-bold text-fg">마감 준수</h2>
+    <div className="space-y-5" aria-label="과제 마감">
+      <h2 className="text-[18px] font-bold text-fg">과제 마감</h2>
 
       <dl className="space-y-1.5 text-[14px]">
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-[13px] text-fg-3">마감</dt>
+          <dt className="text-[13px] text-fg-3">마감 날짜</dt>
           <dd className="font-semibold text-fg">{deadlineAt ? formatKstDateTime(deadlineAt) : "마감 없음"}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">
