@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { guardErrorStatus, requireAssignmentOwner } from "@/lib/auth/guards";
 import { getInstallationOctokit } from "@/lib/github/app";
+import { getTemplateOctokit } from "@/lib/github/assignment-templates";
 import {
   CreationError,
   loadCreationPlan,
@@ -25,7 +26,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const { user, assignment } = await requireAssignmentOwner(id);
+    const { user, profile, assignment } = await requireAssignmentOwner(id);
     const plan = await loadCreationPlan(id);
     if (!plan)
       throw new CreationError(
@@ -62,6 +63,9 @@ export async function POST(
     if (!student)
       throw new CreationError("이 과제의 생성 대상에 없는 학생입니다.");
     const octokit = await getInstallationOctokit(plan.org_name);
+    const templateGithub = plan.settings.templateRepository
+      ? (await getTemplateOctokit(profile?.github_id)).github
+      : undefined;
 
     // 과제 생성 화면은 Accept: application/x-ndjson으로 단계별 진행 이벤트를 받는다.
     // 사전 검사 오류는 위에서 JSON + 상태 코드로 끝났으므로, 여기부터는 진행 이벤트와 마지막 결과만 보낸다.
@@ -78,13 +82,16 @@ export async function POST(
             plan,
             student,
             files,
-            (step, detail) =>
-              send(controller, {
-                type: "step",
-                studentNo: student.studentNo,
-                step,
-                detail,
-              }),
+            {
+              templateGithub,
+              onStep: (step, detail) =>
+                send(controller, {
+                  type: "step",
+                  studentNo: student.studentNo,
+                  step,
+                  detail,
+                }),
+            },
           );
           safeRevalidateTag(orgReposTag(plan.org_name));
           try {
@@ -103,7 +110,7 @@ export async function POST(
       });
     }
 
-    const result = await createAssignmentRepo(octokit, plan, student, files);
+    const result = await createAssignmentRepo(octokit, plan, student, files, { templateGithub });
     safeRevalidateTag(orgReposTag(plan.org_name));
     return NextResponse.json({ result });
   } catch (error) {

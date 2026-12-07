@@ -20,6 +20,7 @@ export interface CreationStepDetail {
   reused?: boolean;
   /** 커밋할 초기 파일 수 */
   count?: number;
+  template?: string;
 }
 
 export type CreationStreamEvent =
@@ -33,6 +34,9 @@ export function creationStepIndex(step: CreationStepKey): number {
 /** 로그에 남길 단계 문구 */
 export function creationStepLabel(step: CreationStepKey, detail?: CreationStepDetail): string {
   if (step === "repo" && detail?.reused) return "이미 만든 저장소를 이어서 사용…";
+  if (step === "repo" && detail?.template)
+    return `${detail.template} 템플릿으로 저장소 생성 중…`;
+  if (step === "files" && detail?.template) return "템플릿 브랜치 확인 중…";
   if (step === "files" && typeof detail?.count === "number") {
     return detail.count > 0 ? `초기 파일 ${detail.count}개 커밋 중…` : "초기 커밋 표시 중…";
   }

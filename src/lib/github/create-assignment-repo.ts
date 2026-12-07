@@ -5,6 +5,7 @@ import type { InitialFile, PlannedStudent } from "@/lib/assignments/creation";
 import type { CreationPlan } from "@/lib/assignments/creation-plan";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { CreationStepDetail, CreationStepKey } from "@/lib/assignments/creation-progress";
+import { ANALYSIS_BRANCH } from "@/lib/assignments/branch";
 
 /** 진행 단계 알림 (과제 생성 화면의 진행률·로그용). 없으면 아무것도 하지 않는다 */
 export type CreationStepListener = (step: CreationStepKey, detail?: CreationStepDetail) => void;
@@ -50,7 +51,7 @@ export function isPlanRepository(
   );
 }
 
-/** Create one repository, register the mapping, seed one commit and invite its student.
+/** Create one repository, register the mapping, prepare its starting content and invite its student.
  * The mapping is stored right after creation so retries only reuse repositories created by this plan.
  * onStep은 각 단계를 시작할 때 호출된다 (실패해도 생성 흐름에 영향을 주지 않음).
  */
@@ -59,7 +60,7 @@ export async function createAssignmentRepo(
   plan: CreationPlan,
   student: PlannedStudent,
   files: InitialFile[],
-  onStep?: CreationStepListener,
+  { onStep, templateGithub }: { onStep?: CreationStepListener; templateGithub?: Octokit } = {},
 ): Promise<CreationResult> {
   const notify: CreationStepListener = (step, detail) => {
     try {
@@ -70,6 +71,7 @@ export async function createAssignmentRepo(
   };
   const owner = plan.org_name;
   const repo = student.repoName;
+  const template = plan.settings.templateRepository;
   const legacyMarker = legacyRepoMarker(plan.assignment_id, student.studentNo);
   try {
     notify("account");
@@ -105,20 +107,38 @@ export async function createAssignmentRepo(
       repository = result.data;
     } catch (error) {
       if ((error as { status?: number }).status !== 404) throw error;
-      notify("repo");
+      notify("repo", { template });
       try {
-        // About(description)은 비워 둔다 — 소유 판별은 DB 매핑(repo_id)으로 한다.
-        const { data } = await octokit.rest.repos.createInOrg({
-          org: owner,
-          name: repo,
-          private: true,
-          auto_init: true,
-        });
-        repository = data;
+        if (template) {
+          if (!templateGithub) throw new Error("GitHub 저장소 권한을 다시 연결하세요.");
+          const [template_owner, template_repo] = template.split("/");
+          const { data } = await templateGithub.rest.repos.createUsingTemplate({
+            template_owner,
+            template_repo,
+            owner,
+            name: repo,
+            private: true,
+          });
+          repository = data;
+        } else {
+          const { data } = await octokit.rest.repos.createInOrg({
+            org: owner,
+            name: repo,
+            private: true,
+            auto_init: true,
+          });
+          repository = data;
+        }
       } catch (createError) {
-        if ((createError as { status?: number }).status !== 422)
+        const { status } = createError as { status?: number };
+        if (template && [401, 403, 404].includes(status ?? 0))
+          throw new Error("템플릿에 접근할 수 없거나 대상 과목에서 레포를 생성할 권한이 없습니다. GitHub 연결과 조직 승인을 확인하세요.");
+        if (status !== 422)
           throw createError;
-        const { data } = await octokit.rest.repos.get({ owner, repo });
+        const { data } = await octokit.rest.repos.get({ owner, repo }).catch((lookupError) => {
+          if ((lookupError as { status?: number }).status === 404) throw createError;
+          throw lookupError;
+        });
         if (!isPlanRepository(data, existingMapping?.repo_id, legacyMarker))
           throw new Error("같은 이름의 기존 저장소가 있습니다.");
         repository = data;
@@ -164,10 +184,15 @@ export async function createAssignmentRepo(
     if (statusError)
       throw new Error("과제 분석 상태 저장에 실패했습니다. 다시 시도하세요.");
 
-    notify("files", { count: files.length });
-    await seedFiles(octokit, owner, repo, plan, files);
-    if (repository.default_branch !== "main")
-      await octokit.rest.repos.update({ owner, repo, default_branch: "main" });
+    if (template) {
+      notify("files", { template });
+      await prepareTemplateBranch(octokit, owner, repo);
+    } else {
+      notify("files", { count: files.length });
+      await seedFiles(octokit, owner, repo, plan, files);
+      if (repository.default_branch !== "main")
+        await octokit.rest.repos.update({ owner, repo, default_branch: "main" });
+    }
     notify("invite");
     await octokit.rest.repos.addCollaborator({
       owner,
@@ -189,6 +214,36 @@ export async function createAssignmentRepo(
       error: githubFailure(error),
     };
   }
+}
+
+/** GitHub can return a created repository before its template branch is ready. */
+async function prepareTemplateBranch(octokit: Octokit, owner: string, repo: string) {
+  const { data: repository } = await octokit.rest.repos.get({ owner, repo });
+  const branch = repository.default_branch;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const { data: head } = await octokit.rest.git.getRef({
+        owner, repo, ref: `heads/${branch}`,
+      });
+      if (branch !== ANALYSIS_BRANCH) {
+        const ref = `heads/${ANALYSIS_BRANCH}`;
+        try {
+          await octokit.rest.git.getRef({ owner, repo, ref });
+        } catch (error) {
+          if ((error as { status?: number }).status !== 404) throw error;
+          await octokit.rest.git.createRef({
+            owner, repo, ref: `refs/${ref}`, sha: head.object.sha,
+          });
+        }
+        await octokit.rest.repos.update({ owner, repo, default_branch: ANALYSIS_BRANCH });
+      }
+      return;
+    } catch (error) {
+      if (![404, 409].includes((error as { status?: number }).status ?? 0)) throw error;
+      if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
+  throw new Error("GitHub가 템플릿 파일을 준비 중입니다. 미완료 학생을 다시 시도하세요.");
 }
 
 export async function seedFiles(

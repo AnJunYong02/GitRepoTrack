@@ -12,6 +12,7 @@ import {
   Loader2,
   FolderOpen,
   FilePlus2,
+  BookCopy,
   History,
   RefreshCw,
 } from "lucide-react";
@@ -46,6 +47,7 @@ import {
 import { AdminPageHeader } from "./admin-page-header";
 import { ResizableSplitLayout } from "./resizable-split-layout";
 import { DeadlineField, KeywordEditor, MinCommitsField } from "./criteria-fields";
+import { TemplateRepositoryPicker } from "./template-repository-picker";
 import {
   BUTTON_GRAY as BUTTON,
   BUTTON_PRIMARY as PRIMARY,
@@ -74,6 +76,7 @@ interface Props {
   org: string;
   initialStudents: StudentRow[];
   presets: AssignmentPreset[];
+  openTemplates?: boolean;
 }
 
 async function fileAsBase64(file: File): Promise<string> {
@@ -90,6 +93,7 @@ export function AssignmentCreationForm({
   org,
   initialStudents,
   presets,
+  openTemplates = false,
 }: Props) {
   const router = useRouter();
   const [students, setStudents] = useState(initialStudents);
@@ -116,6 +120,8 @@ export function AssignmentCreationForm({
   const [readmeRequired, setReadmeRequired] = useState(true);
   const [customConvention, setCustomConvention] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [templateRepository, setTemplateRepository] = useState<string>();
+  const [showTemplates, setShowTemplates] = useState(openTemplates);
   const [newStudent, setNewStudent] = useState({
     studentNo: "",
     name: "",
@@ -308,6 +314,7 @@ export function AssignmentCreationForm({
         const settings = validateCreationSettings({
           repoBase,
           repoConvention,
+          templateRepository,
           title,
           classCode: classInput,
           deadlineAt,
@@ -602,21 +609,24 @@ export function AssignmentCreationForm({
         <section className="space-y-5 border-t border-line pt-7">
           <div className="space-y-1">
             <h2 className={SECTION_TITLE}>
-              초기 파일
+              초기 파일 또는 템플릿
               {files.length > 0 && (
                 <span className={SECTION_COUNT}>{files.length}개</span>
               )}
             </h2>
             <p className={FIELD_HINT}>
-                📍 레포 생성 후 main 브랜치에 커밋. 총 2 MB, 100개까지 선택 가능
+              {templateRepository
+                ? "템플릿의 기본 브랜치에 있는 파일과 폴더를 학생별 레포에 복사합니다."
+                : "파일과 폴더는 총 2 MB, 100개까지 선택할 수 있습니다."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <label className={`${BUTTON} cursor-pointer`}>
+            <label className={`${BUTTON} ${templateRepository ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
               <FilePlus2 className="h-4 w-4" />
               파일 선택
               <input
                 type="file"
+                disabled={Boolean(templateRepository)}
                 multiple
                 className="sr-only"
                 onChange={(event) => {
@@ -625,11 +635,12 @@ export function AssignmentCreationForm({
                 }}
               />
             </label>
-            <label className={`${BUTTON} cursor-pointer`}>
+            <label className={`${BUTTON} ${templateRepository ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
               <FolderOpen className="h-4 w-4" />
               폴더 선택
               <input
                 type="file"
+                disabled={Boolean(templateRepository)}
                 multiple
                 {...{ webkitdirectory: "", directory: "" }}
                 className="sr-only"
@@ -639,16 +650,26 @@ export function AssignmentCreationForm({
                 }}
               />
             </label>
-            {files.length > 0 && (
+            <button type="button" className={BUTTON} onClick={() => setShowTemplates(true)}>
+              <BookCopy className="h-4 w-4" />
+              {templateRepository ? "템플릿 레포 변경" : "템플릿 레포"}
+            </button>
+            {(files.length > 0 || templateRepository) && (
               <button
                 type="button"
                 className={BUTTON}
-                onClick={() => setFiles([])}
+                onClick={() => {
+                  setFiles([]);
+                  setTemplateRepository(undefined);
+                }}
               >
                 선택 지우기
               </button>
             )}
           </div>
+          {templateRepository && (
+            <p className="break-all font-mono text-[13px] text-fg-2">{templateRepository}</p>
+          )}
           {files.length > 0 && (
             <ul className="max-h-48 divide-y divide-line overflow-y-auto border-y border-line">
               {files.map((file, index) => (
@@ -1001,6 +1022,18 @@ export function AssignmentCreationForm({
         </div>
       </section>
 
+      {showTemplates && (
+        <TemplateRepositoryPicker
+          org={org}
+          hasFiles={files.length > 0}
+          onClose={() => setShowTemplates(false)}
+          onSelect={(fullName) => {
+            setTemplateRepository(fullName);
+            setFiles([]);
+            setShowTemplates(false);
+          }}
+        />
+      )}
       {showHistory &&
         createPortal(
           <div

@@ -16,6 +16,7 @@ export interface InitialFile {
 
 export interface CreationSettings {
   repoConvention?: string;
+  templateRepository?: string;
   repoBase: string;
   classCode: string;
   title: string;
@@ -140,6 +141,14 @@ export function validateCreationSettings(input: unknown): CreationSettings {
       [".", ".."].includes(repoConvention))
   )
     throw new Error("공통 레포 이름을 확인하세요.");
+  const templateRepository = value.templateRepository;
+  if (
+    templateRepository !== undefined &&
+    (typeof templateRepository !== "string" ||
+      !/^[a-z0-9-]{1,39}\/[a-z0-9._-]{1,100}$/i.test(templateRepository) ||
+      /\/\.{1,2}$/.test(templateRepository))
+  )
+    throw new Error("템플릿 레포를 다시 선택하세요.");
   const minCommits = value.minCommits ?? 0;
   if (
     !Number.isSafeInteger(minCommits) ||
@@ -149,6 +158,7 @@ export function validateCreationSettings(input: unknown): CreationSettings {
     throw new Error("최소 커밋 수를 확인하세요.");
   return {
     ...(repoConvention !== undefined ? { repoConvention } : {}),
+    ...(templateRepository !== undefined ? { templateRepository } : {}),
     repoBase,
     title,
     classCode,
