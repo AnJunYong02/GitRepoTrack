@@ -654,21 +654,35 @@ export function AssignmentCreationForm({
               <BookCopy className="h-4 w-4" />
               {templateRepository ? "템플릿 레포 변경" : "템플릿 레포"}
             </button>
-            {(files.length > 0 || templateRepository) && (
+            {files.length > 0 && (
               <button
                 type="button"
                 className={BUTTON}
                 onClick={() => {
                   setFiles([]);
-                  setTemplateRepository(undefined);
                 }}
               >
-                선택 지우기
+                모두 지우기
               </button>
             )}
           </div>
+          {/* 선택한 템플릿 — 파일 목록과 같은 모양으로 X 버튼을 눌러 해제 */}
           {templateRepository && (
-            <p className="break-all font-mono text-[13px] text-fg-2">{templateRepository}</p>
+            <ul className="divide-y divide-line border-y border-line">
+              <li className="flex items-center justify-between gap-3 py-2">
+                <span className="break-all font-mono text-[13px] text-fg-2">
+                  {templateRepository}
+                </span>
+                <button
+                  type="button"
+                  className="text-fg-3 hover:text-danger"
+                  aria-label={`${templateRepository} 선택 해제`}
+                  onClick={() => setTemplateRepository(undefined)}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            </ul>
           )}
           {files.length > 0 && (
             <ul className="max-h-48 divide-y divide-line overflow-y-auto border-y border-line">
