@@ -169,6 +169,21 @@ export function validateCreationSettings(input: unknown): CreationSettings {
   };
 }
 
+/** 초기 파일 개수·총 용량 제한 검사. 넘으면 화면에 보여 줄 문구, 아니면 null */
+export function initialFileLimitError(files: { size: number }[]): string | null {
+  const limitMb = MAX_INITIAL_FILE_BYTES / (1024 * 1024);
+  const message = `📍 파일은 총 ${limitMb} MB, ${MAX_INITIAL_FILES}개까지 선택 가능`;
+  if (files.length > MAX_INITIAL_FILES)
+    return `${message} (선택한 파일 ${files.length}개)`;
+  const total = files.reduce((sum, file) => sum + file.size, 0);
+  if (total > MAX_INITIAL_FILE_BYTES) {
+    // 올림으로 표시해야 2 MB를 조금 넘었을 때도 "2.0 MB"가 아닌 "2.1 MB"로 보인다
+    const totalMb = (Math.ceil((total / (1024 * 1024)) * 10) / 10).toFixed(1);
+    return `${message} (선택한 크기 ${totalMb} MB)`;
+  }
+  return null;
+}
+
 export function validateInitialFilePath(path: string) {
   if (
     !path ||

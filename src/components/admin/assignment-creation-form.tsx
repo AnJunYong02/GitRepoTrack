@@ -18,8 +18,7 @@ import {
 } from "lucide-react";
 import {
   buildStudentRepoFromConvention,
-  MAX_INITIAL_FILES,
-  MAX_INITIAL_FILE_BYTES,
+  initialFileLimitError,
   normalizeClassCode,
   parseKeywords,
   validateCreationSettings,
@@ -132,6 +131,8 @@ export function AssignmentCreationForm({
   const [showHistory, setShowHistory] = useState(false);
   const [loadedPreset, setLoadedPreset] = useState("");
   const [error, setError] = useState("");
+  /** 파일·폴더 선택 오류 (초기 파일 섹션 안에 표시) */
+  const [fileError, setFileError] = useState("");
   const [running, setRunning] = useState(false);
   const [assignmentId, setAssignmentId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, CreationResult>>({});
@@ -274,7 +275,7 @@ export function AssignmentCreationForm({
 
   const selectFiles = (incoming: FileList | null) => {
     if (!incoming) return;
-    setError("");
+    setFileError("");
     try {
       const byPath = new Map(
         files.map((file) => [file.webkitRelativePath || file.name, file]),
@@ -285,15 +286,13 @@ export function AssignmentCreationForm({
         byPath.set(path, file);
       }
       const next = [...byPath.values()];
-      if (
-        next.length > MAX_INITIAL_FILES ||
-        next.reduce((size, file) => size + file.size, 0) >
-          MAX_INITIAL_FILE_BYTES
-      )
-        throw new Error("초기 파일은 총 2 MB, 100개까지 선택할 수 있습니다.");
+      // 제한을 넘으면 이번 선택만 거부하고 기존 목록은 그대로 둔다
+      const limitError = initialFileLimitError(next);
+      if (limitError) throw new Error(limitError);
       setFiles(next);
     } catch (error) {
-      setError((error as Error).message);
+      // 폼 맨 위가 아니라 파일 선택 버튼 바로 아래에 표시한다
+      setFileError((error as Error).message);
     }
   };
 
@@ -660,12 +659,21 @@ export function AssignmentCreationForm({
                 className={BUTTON}
                 onClick={() => {
                   setFiles([]);
+                  setFileError("");
                 }}
               >
                 모두 지우기
               </button>
             )}
           </div>
+          {fileError && (
+            <p
+              role="alert"
+              className="rounded-xl bg-danger/10 px-4 py-3 text-[13px] text-danger"
+            >
+              {fileError}
+            </p>
+          )}
           {/* 선택한 템플릿 — 파일 목록과 같은 모양으로 X 버튼을 눌러 해제 */}
           {templateRepository && (
             <ul className="divide-y divide-line border-y border-line">
@@ -698,11 +706,12 @@ export function AssignmentCreationForm({
                     type="button"
                     className="text-fg-3 hover:text-danger"
                     aria-label={`${file.name} 제외`}
-                    onClick={() =>
+                    onClick={() => {
                       setFiles((current) =>
                         current.filter((_, i) => i !== index),
-                      )
-                    }
+                      );
+                      setFileError("");
+                    }}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1044,6 +1053,7 @@ export function AssignmentCreationForm({
           onSelect={(fullName) => {
             setTemplateRepository(fullName);
             setFiles([]);
+            setFileError("");
             setShowTemplates(false);
           }}
         />
