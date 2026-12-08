@@ -11,7 +11,7 @@ import { StudentShell } from "@/components/student/student-shell";
 export default async function NewAssignmentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string }>;
+  searchParams: Promise<{ org?: string; templates?: string }>;
 }) {
   const query = await searchParams;
   const org = normalizeOrgName(typeof query.org === "string" ? query.org : "");
@@ -34,6 +34,7 @@ export default async function NewAssignmentPage({
       <AssignmentCreationForm
         key={org}
         org={org}
+        openTemplates={query.templates === "1"}
         initialStudents={roster.map(({ studentNo, name, githubLogin }) => ({
           studentNo,
           name,

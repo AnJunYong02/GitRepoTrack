@@ -6,13 +6,19 @@ import {
   listVerifiedEmailsWithToken,
   UserOrgMembership,
 } from "@/lib/github/app";
-import { ACTIVE_ORG_COOKIE } from "@/lib/org/active-org";
+import { ACTIVE_ORG_COOKIE, isValidOrgSlug } from "@/lib/org/active-org";
+import { TEMPLATE_TOKEN_COOKIE, TEMPLATE_TOKEN_PATH } from "@/lib/github/assignment-templates";
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   // Default redirect destination is /dashboard (Organization Selection Page)
-  const next = requestUrl.searchParams.get("next") ?? "/dashboard";
+  const nextParam = requestUrl.searchParams.get("next") ?? "/dashboard";
+  const templateOrg = requestUrl.searchParams.get("templateOrg") ?? "";
+  const connectTemplate = isValidOrgSlug(templateOrg);
+  const next = connectTemplate
+    ? `/admin/assignments/new?org=${encodeURIComponent(templateOrg)}&templates=1`
+    : nextParam;
 
   if (code) {
     const supabase = await createClient();
@@ -111,6 +117,15 @@ export async function GET(request: Request) {
         // Always start at /dashboard (Organization Selection screen) unless explicit next was given
         const response = NextResponse.redirect(`${requestUrl.origin}${next}`);
         response.cookies.delete(ACTIVE_ORG_COOKIE);
+        if (connectTemplate && providerToken) {
+          response.cookies.set(TEMPLATE_TOKEN_COOKIE, providerToken, {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: requestUrl.protocol === "https:",
+            path: TEMPLATE_TOKEN_PATH,
+            maxAge: 60 * 60 * 8,
+          });
+        }
         return response;
       }
     }

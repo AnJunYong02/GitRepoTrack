@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guardErrorStatus, requireOrgOwner } from "@/lib/auth/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getInstallationOctokit, normalizeOrgName } from "@/lib/github/app";
+import { validateAssignmentTemplate } from "@/lib/github/assignment-templates";
 import { isValidOrgSlug } from "@/lib/org/active-org";
 import { loadOrgRoster } from "@/lib/roster/org-roster";
 import {
@@ -80,7 +81,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const org = readOrg(new URL(req.url).searchParams.get("org"));
-    const { user } = await requireOrgOwner(org);
+    const { user, profile } = await requireOrgOwner(org);
     if (Number(req.headers.get("Content-Length")) > MAX_CREATION_REQUEST_BYTES)
       throw new CreationError("초기 파일을 포함한 요청이 너무 큽니다.");
     const text = await req.text();
@@ -98,6 +99,14 @@ export async function POST(req: Request) {
     }
     if (!UUID_PATTERN.test(body.id ?? ""))
       throw new CreationError("생성 요청을 새로 시작하세요.");
+    if (settings.templateRepository) {
+      if (files.length)
+        throw new CreationError("템플릿 레포와 파일·폴더 업로드 중 하나를 선택하세요.");
+      settings.templateRepository = await validateAssignmentTemplate(
+        profile?.github_id,
+        settings.templateRepository,
+      );
+    }
     const roster = await loadOrgRoster(org);
     const rosterByNo = new Map(
       roster.map((student) => [student.studentNo, student]),

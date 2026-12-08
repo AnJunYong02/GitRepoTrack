@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   owner: vi.fn(),
   roster: vi.fn(),
   github: vi.fn(),
+  template: vi.fn(),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: { rpc: mocks.rpc } }));
 vi.mock("@/lib/auth/guards", () => ({
@@ -12,6 +13,9 @@ vi.mock("@/lib/auth/guards", () => ({
   guardErrorStatus: () => 403,
 }));
 vi.mock("@/lib/roster/org-roster", () => ({ loadOrgRoster: mocks.roster }));
+vi.mock("@/lib/github/assignment-templates", () => ({
+  validateAssignmentTemplate: mocks.template,
+}));
 vi.mock("@/lib/github/app", () => ({
   normalizeOrgName: (value: string) => value.trim(),
   getInstallationOctokit: async () => ({
@@ -26,12 +30,13 @@ import { POST } from "./route";
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.owner.mockResolvedValue({ user: { id: "teacher" } });
+  mocks.owner.mockResolvedValue({ user: { id: "teacher" }, profile: { github_id: 22 } });
   mocks.roster.mockResolvedValue([
     { studentNo: "00123456", name: "가상학생 A", githubLogin: "test-a" },
     { studentNo: "00123457", name: "가상학생 B", githubLogin: "test-b" },
   ]);
   mocks.github.mockResolvedValue([]);
+  mocks.template.mockResolvedValue("Teacher/starter");
   mocks.rpc.mockResolvedValue({ data: "plan-id", error: null });
 });
 
@@ -40,6 +45,8 @@ function upload(
     { studentNo: "00123456", repoName: "untrusted-name" },
     { studentNo: "00123457", repoName: "other-name" },
   ],
+  templateRepository?: string,
+  files: { path: string; content: string }[] = [],
 ) {
   return POST(
     new Request("http://localhost/api/admin/repo-provisioning?org=course", {
@@ -56,9 +63,10 @@ function upload(
           keywords: [],
           minCommits: 0,
           readmeRequired: true,
+          templateRepository,
         },
         students,
-        files: [],
+        files,
       }),
     }),
   );
@@ -101,6 +109,22 @@ describe("creation planning", () => {
     expect(
       (await upload([{ studentNo: "99999999", repoName: "invalid" }])).status,
     ).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("stores only the template validated for the logged-in GitHub owner", async () => {
+    expect((await upload(undefined, "teacher/starter")).status).toBe(200);
+    expect(mocks.template).toHaveBeenCalledWith(22, "teacher/starter");
+    expect(mocks.rpc).toHaveBeenCalledWith("create_assignment_plan", expect.objectContaining({
+      p_settings: expect.objectContaining({ templateRepository: "Teacher/starter" }),
+      p_files: [],
+    }));
+  });
+  it("rejects mixing a template with uploaded files before saving the plan", async () => {
+    const response = await upload(undefined, "teacher/starter", [
+      { path: "README.md", content: "YQ==" },
+    ]);
+    expect(response.status).toBe(400);
+    expect(mocks.template).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Octokit } from "@octokit/rest";
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: {} }));
+const { from } = vi.hoisted(() => ({ from: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: { from } }));
 import {
+  createAssignmentRepo,
   isPlanRepository,
   legacyRepoMarker,
   seedFiles,
@@ -140,5 +142,73 @@ describe("seeding initial files", () => {
     expect(api.rest.repos.update).toHaveBeenCalledWith(
       expect.objectContaining({ default_branch: "main" }),
     );
+  });
+});
+
+describe("creating from a GitHub template", () => {
+  it("copies the template into a private student repo and retains its content on main", async () => {
+    const repository = { id: 7, full_name: "course/week-1", default_branch: "master" };
+    const lookup = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null }),
+    };
+    from.mockImplementation((table: string) => table === "student_repos"
+      ? {
+          ...lookup,
+          upsert: vi.fn().mockReturnValue({
+            select: vi.fn().mockReturnValue({ single: vi.fn().mockResolvedValue({ data: { id: "mapping" } }) }),
+          }),
+        }
+      : table === "profiles" ? lookup : { upsert: vi.fn().mockResolvedValue({}) });
+    const createUsingTemplate = vi.fn().mockResolvedValue({ data: repository });
+    const addCollaborator = vi.fn().mockResolvedValue({});
+    const octokit = {
+      rest: {
+        ...api.rest,
+        repos: { ...api.rest.repos, addCollaborator },
+        users: { getByUsername: vi.fn().mockResolvedValue({ data: { id: 30, login: "student", type: "User" } }) },
+      },
+    };
+    api.rest.repos.get
+      .mockRejectedValueOnce({ status: 404 })
+      .mockResolvedValue({ data: repository });
+    api.rest.git.getRef
+      .mockResolvedValueOnce({ data: { object: { sha: "template-head" } } })
+      .mockRejectedValueOnce({ status: 404 });
+    const result = await createAssignmentRepo(
+      octokit as unknown as Octokit,
+      {
+        ...plan,
+        org_name: "course",
+        created_by: "teacher",
+        students: [],
+        files: [],
+        settings: {
+          templateRepository: "teacher/starter",
+          repoBase: "week-1",
+          title: "Week 1",
+          classCode: "c01",
+          deadlineAt: "2026-12-05T14:59:00Z",
+          keywords: [],
+          minCommits: 0,
+          readmeRequired: true,
+        },
+      },
+      { studentNo: "00123456", name: "Student", githubLogin: "student", repoName: "week-1" },
+      [],
+      { templateGithub: { rest: { repos: { createUsingTemplate } } } as unknown as Octokit },
+    );
+    expect(result.ok).toBe(true);
+    expect(createUsingTemplate).toHaveBeenCalledWith({
+      template_owner: "teacher", template_repo: "starter", owner: "course", name: "week-1", private: true,
+    });
+    expect(api.rest.git.createRef).toHaveBeenCalledWith({
+      owner: "course", repo: "week-1", ref: "refs/heads/main", sha: "template-head",
+    });
+    expect(api.rest.git.createCommit).not.toHaveBeenCalled();
+    expect(addCollaborator).toHaveBeenCalledWith({
+      owner: "course", repo: "week-1", username: "student", permission: "push",
+    });
   });
 });
