@@ -1,22 +1,16 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/guards";
 import { getDefaultOrgName, normalizeOrgName } from "@/lib/github/app";
+import { getOrgInstallInfo } from "@/lib/github/installation";
 import {
   ACTIVE_ORG_COOKIE,
   checkIsUserOwnerOfOrg,
   getAvailableOrganizations,
+  getRegisteredSeedOrgNames,
   isValidOrgSlug,
   resolveActiveOrg,
   updateRegisteredOrgs,
 } from "@/lib/org/active-org";
-
-/**
- * 등록 목록을 처음 저장하는 기존 사용자를 위해, 지금 화면에 카드로 보이던 org 이름을 구한다.
- */
-async function getSeedOrgNames(user: any, profile: any): Promise<string[]> {
-  const orgs = await getAvailableOrganizations(undefined, { user, profile });
-  return orgs.filter((o) => o.isRegistered).map((o) => o.name);
-}
 
 export async function GET(req: Request) {
   try {
@@ -70,9 +64,11 @@ export async function POST(req: Request) {
     }
 
     const isOwner = await checkIsUserOwnerOfOrg(normalized, user, profile);
+    // Owner에게만 GitHub App 설치 여부를 미리 알려 준다 (학생은 대시보드에서 안내)
+    const installation = isOwner ? await getOrgInstallInfo(normalized) : null;
 
     // 본인의 등록 목록(app_metadata.registered_orgs)에 추가
-    const seed = await getSeedOrgNames(user, profile);
+    const seed = await getRegisteredSeedOrgNames(user, profile);
     const registeredOrgs = await updateRegisteredOrgs(user.id, normalized, "add", seed);
 
     const targetPath = isOwner
@@ -85,6 +81,7 @@ export async function POST(req: Request) {
       isOwner,
       targetPath,
       registeredOrgs,
+      installation,
     });
 
     if (action === "enter") {
@@ -123,7 +120,7 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const seed = await getSeedOrgNames(user, profile);
+    const seed = await getRegisteredSeedOrgNames(user, profile);
     const registeredOrgs = await updateRegisteredOrgs(user.id, normalized, "remove", seed);
 
     const res = NextResponse.json({ success: true, registeredOrgs });
