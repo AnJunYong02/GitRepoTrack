@@ -310,6 +310,7 @@ export async function listPublicOrgsForUser(
 export async function fetchGitHubOrgDetails(
   orgSlug: string
 ): Promise<{
+  id?: number;
   login: string;
   avatarUrl?: string;
   htmlUrl: string;
@@ -322,6 +323,7 @@ export async function fetchGitHubOrgDetails(
     const octokit = new Octokit();
     const { data } = await octokit.rest.orgs.get({ org: cleanOrg });
     return {
+      id: typeof data.id === "number" ? data.id : undefined,
       login: data.login || cleanOrg,
       avatarUrl: data.avatar_url,
       htmlUrl: data.html_url || `https://github.com/${data.login || cleanOrg}`,
