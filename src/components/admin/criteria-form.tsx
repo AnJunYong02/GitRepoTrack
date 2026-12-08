@@ -114,7 +114,7 @@ export function CriteriaForm({ assignmentId, initialDeadlineAt, initialRules, on
         <DeadlineField
           id="criteria-deadline"
           label="제출 마감 기한"
-          description="이 시각 이후의 push는 지각 제출로 표시돼요. (한국 시간 기준)"
+          description="📍 이 시각 이후의 push는 지각 제출로 표시 됨"
           value={deadline}
           onChange={setDeadline}
         />

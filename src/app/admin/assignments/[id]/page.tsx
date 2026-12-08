@@ -18,6 +18,7 @@ import { ResizableSplitLayout } from "@/components/admin/resizable-split-layout"
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { BUTTON_GRAY } from "@/components/admin/admin-ui";
 import { StudentShell } from "@/components/student/student-shell";
+import { CountUp } from "@/components/count-up";
 
 export default async function AdminAssignmentDetailPage({
   params,
@@ -166,6 +167,14 @@ export default async function AdminAssignmentDetailPage({
               <AddRepoForm assignmentId={assignment.id} orgName={assignment.org_name} />
             </>
           }
+          actionsNote={
+            summary.pending > 0 && (
+              <p role="note" className="text-[13px] text-fg-2">
+                아직 분석되지 않은 학생 저장소가 <strong className="text-fg">{summary.pending}개</strong> 있어요. 위{" "}
+                <strong className="text-brand">▷ 분석하기</strong>를 먼저 눌러 주세요.
+              </p>
+            )
+          }
         />
 
         {/* 요약 숫자 + 제출률 */}
@@ -197,13 +206,6 @@ export default async function AdminAssignmentDetailPage({
           </div>
         </section>
 
-        {summary.pending > 0 && (
-          <p role="note" className="-mt-6 text-[13px] text-fg-2">
-            아직 분석되지 않은 학생 저장소가 <strong className="text-fg">{summary.pending}개</strong> 있어요. 오른쪽 위{" "}
-            <strong className="text-brand">▷ 분석하기</strong>를 먼저 눌러 주세요.
-          </p>
-        )}
-
         {/* 왼쪽: 기준 설정 / 오른쪽: 학생별 현황 (가운데 막대로 폭 조절, 기본 4:6) */}
         <ResizableSplitLayout
           left={
@@ -223,7 +225,10 @@ export default async function AdminAssignmentDetailPage({
 function BigStat({ value, label, className }: { value: number; label: string; className: string }) {
   return (
     <div>
-      <p className={`text-[48px] font-bold leading-none tracking-tight tabular-nums ${className}`}>{value}</p>
+      <p className={`text-[48px] font-bold leading-none tracking-tight tabular-nums ${className}`}>
+        {/* 0부터 값까지 순차적으로 올라가는 효과 */}
+        <CountUp value={value} />
+      </p>
       <p className="mt-3 text-[14px] text-fg-3">{label}</p>
     </div>
   );

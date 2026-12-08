@@ -14,6 +14,7 @@ export function AdminPageHeader({
   titleAttr,
   subtitle,
   actions,
+  actionsNote,
 }: {
   backHref: string;
   backLabel: string;
@@ -22,6 +23,8 @@ export function AdminPageHeader({
   titleAttr?: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  /** 액션 버튼 줄 아래에 붙는 짧은 안내 (actions가 있을 때만 보임) */
+  actionsNote?: ReactNode;
 }) {
   return (
     <header className="space-y-5">
@@ -39,7 +42,13 @@ export function AdminPageHeader({
           </h1>
           {subtitle && <div className="text-[15px] text-fg-3">{subtitle}</div>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2.5 xl:pt-3">{actions}</div>}
+        {actions && (
+          <div className="flex flex-col gap-3 xl:items-end xl:pt-3">
+            <div className="flex flex-wrap items-center gap-2.5">{actions}</div>
+            {/* 버튼 바로 아래 안내 문구 (예: 분석 대기 안내) */}
+            {actionsNote}
+          </div>
+        )}
       </div>
     </header>
   );

@@ -8,6 +8,7 @@ import {
   extractWeekNo,
   getItemStatus,
   pickCurrentItem,
+  statusShares,
   toStudentRepoItem,
   weekTitle,
 } from "./student-assignments";
@@ -147,5 +148,25 @@ describe("과제 타임라인 이동", () => {
     expect(timelineRangeLabel({ weekNo: 13, title: "" }, { weekNo: null, title: "기말 프로젝트" })).toBe(
       "13주차 – 기말 프로젝트"
     );
+  });
+});
+
+describe("statusShares", () => {
+  it("상태별 개수를 전체 대비 비율로 바꾼다", () => {
+    expect(statusShares({ satisfied: 3, unmet: 6, pending: 3 })).toEqual({
+      total: 12,
+      satisfiedPct: 25,
+      unmetPct: 50,
+      pendingPct: 25,
+    });
+  });
+
+  it("과제가 없으면 모두 0", () => {
+    expect(statusShares({ satisfied: 0, unmet: 0, pending: 0 })).toEqual({
+      total: 0,
+      satisfiedPct: 0,
+      unmetPct: 0,
+      pendingPct: 0,
+    });
   });
 });

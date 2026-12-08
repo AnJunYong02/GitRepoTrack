@@ -46,7 +46,7 @@ export function KeywordEditor({
             <p className="text-[15px] font-bold text-fg">
               README 필수 키워드 <span className="text-[12px] font-normal text-fg-3">{keywords.length}개</span>
             </p>
-            <p className={FIELD_HINT}>💡 README 어디에든 키워드 문구가 포함되어 있으면 충족으로 판정</p>
+            <p className={FIELD_HINT}>📍 README 어디에든 키워드 문구가 포함되어 있으면 충족으로 판정</p>
           </div>
           {keywords.length > 0 && (
             <button
