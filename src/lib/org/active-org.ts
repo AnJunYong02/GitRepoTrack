@@ -335,6 +335,15 @@ export async function getAvailableOrganizations(
 }
 
 /**
+ * 등록 목록을 처음 저장하는 기존 사용자를 위해, 지금 화면에 카드로 보이던 org 이름을 구한다.
+ * (updateRegisteredOrgs의 seedNames로 사용)
+ */
+export async function getRegisteredSeedOrgNames(user: any, profile: any): Promise<string[]> {
+  const orgs = await getAvailableOrganizations(undefined, { user, profile });
+  return orgs.filter((o) => o.isRegistered).map((o) => o.name);
+}
+
+/**
  * 사용자의 등록 org 목록(app_metadata.registered_orgs)에 org를 추가하거나 제거한다.
  * - 아직 목록이 없던 기존 사용자는 seedNames(지금 화면에 카드로 보이던 org)로 먼저 채운다.
  * - 제거할 때는 예전 방식(user_metadata.github_orgs)에 남은 항목도 함께 지워 다시 나타나지 않게 한다.
