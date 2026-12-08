@@ -4,6 +4,9 @@ import { verifyWebhookSignature } from "@/lib/github/webhook";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { runRepoAnalysis } from "@/lib/analysis/run-analysis";
 import { ANALYSIS_BRANCH } from "@/lib/assignments/branch";
+import { safeRevalidateTag } from "@/lib/cache/shared-cache";
+import { orgReposTag } from "@/lib/cache/cache-keys";
+import { INSTALLED_ORGS_TAG } from "@/lib/github/app";
 
 export const runtime = "nodejs";
 
@@ -16,6 +19,23 @@ export async function POST(req: Request) {
   // 1. Verify HMAC Signature
   if (!verifyWebhookSignature(bodyText, signature)) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  }
+
+  // GitHub App 설치·제거·repo 범위 변경: 설치 상태/org repo 캐시만 무효화한다
+  // (org 목록은 listInstalledOrganizations에서 만들어지므로 새로고침 없이 바로 반영된다)
+  if (event === "installation" || event === "installation_repositories") {
+    let installPayload: any = null;
+    try {
+      installPayload = JSON.parse(bodyText);
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    }
+    safeRevalidateTag(INSTALLED_ORGS_TAG);
+    const accountLogin = installPayload?.installation?.account?.login;
+    if (typeof accountLogin === "string" && accountLogin) {
+      safeRevalidateTag(orgReposTag(accountLogin));
+    }
+    return NextResponse.json({ message: `Handled ${event}.${installPayload?.action ?? ""}` });
   }
 
   // Only handle push events
