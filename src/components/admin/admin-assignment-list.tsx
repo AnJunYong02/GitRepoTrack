@@ -339,10 +339,12 @@ export function AdminAssignmentList({
   const registeredCount = filteredEntries.filter((e) => e.isRegistered).length;
 
   return (
-    <section aria-label="과제 목록" className="space-y-5">
+    // 사이드바·본문 패딩 때문에 화면 너비와 목록 너비가 달라서, 열 개수는 이 섹션(컨테이너) 너비로 정한다.
+    // 컨테이너 쿼리는 조상 요소만 기준으로 삼으므로 <ul>이 아니라 섹션에 container-type을 둔다.
+    <section aria-label="과제 목록" className="space-y-5 [container-type:inline-size]">
       {/* 제목 · 검색 · 레이아웃 전환 */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <h2 className="flex items-baseline gap-2 text-[26px] font-bold tracking-tight text-fg">
+        <h2 className="flex shrink-0 items-baseline gap-2 whitespace-nowrap text-[26px] font-bold tracking-tight text-fg">
           과제 목록
           <span className="text-[24px] font-semibold text-fg-3">{registeredCount}</span>
         </h2>
@@ -473,7 +475,7 @@ export function AdminAssignmentList({
           {query ? "검색어와 일치하는 과제가 없습니다." : "등록된 과제가 없습니다. 오른쪽 위 '과제 생성'으로 과제를 만들어 주세요."}
         </p>
       ) : (
-        <ul className={layout === "grid" ? "grid grid-cols-1 gap-x-12 md:grid-cols-2" : ""}>
+        <ul className={layout === "grid" ? "grid grid-cols-1 gap-x-12 [@container(min-width:760px)]:grid-cols-2" : ""}>
           {filteredEntries.map((entry, idx) => (
             <AssignmentEntry
               key={entry.key}
@@ -511,8 +513,9 @@ function AssignmentEntry({
   const isGrid = layout === "grid";
   const rowClass = isGrid
     ? "flex flex-col gap-5 border-b border-line py-7"
-    : `grid grid-cols-1 items-center gap-4 border-b border-line py-6 lg:grid-cols-[minmax(0,1fr)_380px_auto] lg:gap-14 ${
-        highlight ? "-mx-5 border-b-0 bg-brand-soft/50 px-5" : ""
+    : `grid grid-cols-1 items-center gap-4 border-b border-line py-6 [@container(min-width:760px)]:grid-cols-[minmax(0,1fr)_minmax(220px,340px)_auto] [@container(min-width:760px)]:gap-8 [@container(min-width:960px)]:gap-14 ${
+        // 모바일 본문 패딩(px-4)보다 더 바깥으로 나가면 가로 스크롤이 생기므로 sm부터 -mx-5
+        highlight ? "-mx-4 border-b-0 bg-brand-soft/50 px-4 sm:-mx-5 sm:px-5" : ""
       }`;
 
   // 아직 과제로 등록되지 않은 저장소 묶음
@@ -523,14 +526,14 @@ function AssignmentEntry({
     return (
       <li className={rowClass}>
         <div className="min-w-0 space-y-1.5">
-          <p className="flex flex-wrap items-center gap-2 text-[19px] font-bold text-fg">
+          <p className="flex flex-wrap items-center gap-2 break-keep text-[19px] font-bold text-fg">
             {title.label}
             <span className="rounded-md bg-chart/10 px-2 py-0.5 text-[12px] font-semibold text-chart">미등록</span>
           </p>
           <p className="text-[14px] text-fg-3">감지된 학생 저장소 {cat.repos.length}개 · 아직 과제로 등록되지 않았어요</p>
         </div>
-        {!isGrid && <div className="hidden lg:block" />}
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+        {!isGrid && <div className="hidden [@container(min-width:760px)]:block" />}
+        <div className="flex flex-wrap items-center gap-2 [@container(min-width:760px)]:justify-end">
           <button type="button" onClick={() => onImport(cat)} disabled={isImporting} className={BTN_GREEN}>
             {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="h-3.5 w-3.5" />}
             과제 등록 및 동기화 ({cat.repos.length}개)
@@ -551,13 +554,13 @@ function AssignmentEntry({
     <li className={rowClass}>
       {/* 제목 · 마감 · 브랜치 */}
       <div className="min-w-0 space-y-1.5">
-        <p className="flex flex-wrap items-center gap-2 text-[19px] font-bold text-fg" title={a.title}>
+        <p className="flex flex-wrap items-center gap-2 break-keep text-[19px] font-bold text-fg" title={a.title}>
           {title.label}
           {title.isMidterm && (
             <span className="rounded-md bg-chart/10 px-2 py-0.5 text-[12px] font-semibold text-chart">중간고사</span>
           )}
         </p>
-        <p className="text-[14px] text-fg-3">
+        <p className="break-keep text-[14px] text-fg-3">
           {formatKstMonthDay(a.deadlineAt)} 마감 · {ANALYSIS_BRANCH} 브랜치
         </p>
       </div>
@@ -587,7 +590,7 @@ function AssignmentEntry({
       </div>
 
       {/* 버튼 */}
-      <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+      <div className="flex flex-wrap items-center gap-2 [@container(min-width:760px)]:justify-end">
         {unsyncedCount > 0 && cat && (
           <button type="button" onClick={() => onImport(cat, a.title)} disabled={isImporting} className={BTN_GRAY}>
             {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="h-3.5 w-3.5" />}+

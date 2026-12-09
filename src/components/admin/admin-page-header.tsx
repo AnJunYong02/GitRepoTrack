@@ -35,7 +35,7 @@ export function AdminPageHeader({
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
         <div className="space-y-2">
           <h1
-            className="flex flex-wrap items-center gap-3 text-[34px] font-bold tracking-[-0.03em] text-fg sm:text-[44px]"
+            className="flex flex-wrap items-center gap-3 break-keep text-[34px] font-bold tracking-[-0.03em] text-fg sm:text-[44px]"
             title={titleAttr}
           >
             {title}
