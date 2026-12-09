@@ -21,8 +21,11 @@ export async function GET(req: Request) {
     const forceRefresh = url.searchParams.get("refresh") === "1";
 
     const activeOrg = await resolveActiveOrg(queryOrg);
+    // 목록에는 주소에 실제로 있는 ?org=만 "연 org"로 넘긴다.
+    // 쿠키·GITHUB_ORG_NAME 기본값을 넘기면 관계없는 기본 org가 모든 사용자 목록에 생긴다.
+    const navigatedOrg = normalizeOrgName(queryOrg || "");
     const organizations = await getAvailableOrganizations(
-      activeOrg,
+      isValidOrgSlug(navigatedOrg) ? navigatedOrg : undefined,
       {
         user,
         profile,

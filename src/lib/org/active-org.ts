@@ -9,6 +9,12 @@ import {
   normalizeOrgName,
   UserOrgMembership,
 } from "@/lib/github/app";
+import {
+  isOrgVisibleToUser,
+  NO_RELATIONS,
+  resolveRegistered,
+  type OrgRelations,
+} from "@/lib/org/org-visibility";
 
 export const ACTIVE_ORG_COOKIE = "repotrack_active_org";
 
@@ -152,6 +158,15 @@ export async function getAvailableOrganizations(
     "";
 
   const map = new Map<string, OrganizationOption>();
+  // org별로 사용자와의 관계 근거를 모은다. 근거가 없는 org(다른 사람이 App을 설치한 org,
+  // 과제만 있는 org, 기본 org)는 마지막에 목록에서 뺀다.
+  const relations = new Map<string, OrgRelations>();
+  const addRelation = (rawName: string, kind: keyof OrgRelations) => {
+    const clean = normalizeOrgName(rawName);
+    if (!isValidOrgSlug(clean)) return;
+    const key = clean.toLowerCase();
+    relations.set(key, { ...(relations.get(key) ?? NO_RELATIONS), [kind]: true });
+  };
 
   const upsertOrg = (
     rawName: string,
@@ -208,6 +223,7 @@ export async function getAvailableOrganizations(
   // 예전에 user_metadata에 저장된 org는 이름만 표시 (role은 아래 GitHub App 조회로 판단)
   for (const legacyName of getLegacyOrgNames(user)) {
     upsertOrg(legacyName);
+    addRelation(legacyName, "saved");
   }
 
   for (const m of metaOrgs) {
@@ -217,14 +233,22 @@ export async function getAvailableOrganizations(
       description: m.description,
       userRole: m.role === "admin" ? "admin" : "member",
     });
+    addRelation(m.login, "member");
   }
 
-  // 2. Installed GitHub App orgs, user's public GitHub orgs, & DB assignments in parallel
-  const [installedOrgs, publicUserOrgs, dbAssignmentsRes] = await Promise.all([
+  // 2. Installed GitHub App orgs, user's public GitHub orgs, 내 학생 저장소가 있는 org, DB assignments in parallel
+  const [installedOrgs, publicUserOrgs, studentRepoOrgNames, dbAssignmentsRes] = await Promise.all([
     listInstalledOrganizations(forceRefresh),
     githubLogin ? listPublicOrgsForUser(githubLogin, forceRefresh) : Promise.resolve([]),
+    listStudentRepoOrgNames(user, profile),
     supabaseAdmin.from("assignments").select("org_name"),
   ]);
+
+  // 학생은 org 멤버가 아니라 저장소 collaborator일 수 있으므로, 내 학생 저장소가 있는 org도 관계로 본다
+  for (const name of studentRepoOrgNames) {
+    upsertOrg(name);
+    addRelation(name, "studentRepo");
+  }
 
   for (const pub of publicUserOrgs) {
     upsertOrg(pub.login, {
@@ -233,6 +257,7 @@ export async function getAvailableOrganizations(
       description: pub.description,
       userRole: pub.role,
     });
+    addRelation(pub.login, "member");
   }
 
   // Check user's role in installed orgs via GitHub App if not already admin in metaOrgs
@@ -248,6 +273,9 @@ export async function getAvailableOrganizations(
         if (detected === "admin") {
           role = "admin";
         }
+        // null(멤버 아님)이면 멤버 근거 대신 "멤버 아님 확인"을 남긴다.
+        // → App만 설치된 남의 org, 예전 seed로 등록 목록에 잘못 저장된 org가 목록에서 빠진다
+        addRelation(inst.login, detected ? "member" : "verifiedNonMember");
       }
       upsertOrg(inst.login, {
         avatarUrl: inst.avatarUrl,
@@ -258,7 +286,7 @@ export async function getAvailableOrganizations(
     })
   );
 
-  // 3. Default org fallback
+  // 3. Default org: isDefault 표시용. 사용자와 관계가 없으면 마지막에 목록에서 빠진다
   if (defaultOrg) {
     upsertOrg(defaultOrg, { isDefault: true });
   }
@@ -276,13 +304,15 @@ export async function getAvailableOrganizations(
     });
   }
 
-  for (const [, info] of countsByKey) {
-    upsertOrg(info.name, { assignmentCount: info.count });
+  // 과제 수는 이미 목록에 있는 org에만 붙인다 (과제가 있다는 이유만으로 org를 추가하지 않음)
+  for (const [key, info] of countsByKey) {
+    if (map.has(key)) upsertOrg(info.name, { assignmentCount: info.count });
   }
 
   // 5. Ensure activeOrg is present if provided
   if (activeOrg && isValidOrgSlug(activeOrg)) {
     upsertOrg(activeOrg);
+    addRelation(activeOrg, "navigated");
   }
 
   // 6. If user searched for a specific GitHub Organization slug, inspect it on GitHub
@@ -303,23 +333,30 @@ export async function getAvailableOrganizations(
         });
       }
     }
+    if (map.has(key)) addRelation(searchQuery, "navigated");
   }
 
-  // 7. 등록 여부 표시. registered_orgs를 한 번도 저장하지 않은 기존 사용자는
-  //    예전 화면과 같도록 모든 org를 등록된 것으로 간주한다(삭제 버튼으로 정리 가능).
+  // 7. 등록 여부 표시. registered_orgs를 한 번도 저장하지 않은 사용자는
+  //    멤버이거나 학생 저장소가 있는 org만 등록된 것으로 간주한다(resolveRegistered).
   const registered = getRegisteredOrgNames(user);
   const registeredKeys = registered
     ? new Set(registered.map((n) => n.toLowerCase()))
     : null;
   if (registered) {
     // 등록했지만 다른 경로로 발견되지 않은 org도 카드로 보이도록 추가
-    for (const name of registered) upsertOrg(name);
+    for (const name of registered) {
+      upsertOrg(name);
+      addRelation(name, "saved");
+    }
   }
+  // 8. 사용자와 관계가 확인되지 않은 org는 목록에서 뺀다
   for (const [key, org] of map) {
-    map.set(key, {
-      ...org,
-      isRegistered: registeredKeys ? registeredKeys.has(key) : true,
-    });
+    const rel = relations.get(key) ?? NO_RELATIONS;
+    if (!isOrgVisibleToUser(rel)) {
+      map.delete(key);
+      continue;
+    }
+    map.set(key, { ...org, isRegistered: resolveRegistered(key, registeredKeys, rel) });
   }
 
   // Sort: Owner orgs first, then installed orgs, then default org, then by assignmentCount desc
@@ -332,6 +369,37 @@ export async function getAvailableOrganizations(
     }
     return a.name.localeCompare(b.name);
   });
+}
+
+/**
+ * 이 사용자의 학생 저장소가 연결된 과제의 org 이름 목록.
+ * profile_id(연결된 계정) 또는 github_id(로그인 전 명단으로 만든 저장소)로 찾는다.
+ */
+async function listStudentRepoOrgNames(user: any, profile: any): Promise<string[]> {
+  const userId: string = user?.id || "";
+  const rawGithubId = profile?.github_id ?? user?.user_metadata?.provider_id;
+  const githubId = Number(rawGithubId);
+  const filters: string[] = [];
+  // uuid·숫자만 PostgREST 필터 문자열에 넣는다
+  if (/^[0-9a-f-]{36}$/i.test(userId)) filters.push(`profile_id.eq.${userId}`);
+  if (Number.isSafeInteger(githubId) && githubId > 0) filters.push(`github_id.eq.${githubId}`);
+  if (filters.length === 0) return [];
+
+  const { data, error } = await supabaseAdmin
+    .from("student_repos")
+    .select("assignments!inner(org_name)")
+    .or(filters.join(","));
+  if (error) {
+    console.warn("[active-org] 학생 저장소 org 조회 실패:", error.message);
+    return [];
+  }
+  const names = new Set<string>();
+  for (const row of (data || []) as any[]) {
+    const assignment = Array.isArray(row.assignments) ? row.assignments[0] : row.assignments;
+    const clean = normalizeOrgName(assignment?.org_name || "");
+    if (isValidOrgSlug(clean)) names.add(clean);
+  }
+  return Array.from(names);
 }
 
 /**
