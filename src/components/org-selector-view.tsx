@@ -15,11 +15,37 @@ import {
   Trash2,
 } from "lucide-react";
 import { OrgAccessHelp } from "@/components/org-access-help";
+import { GitHubAppInstallNotice } from "@/components/github-app-install-notice";
 import { createClient } from "@/lib/supabase/client";
 import type { OrganizationOption } from "@/lib/org/active-org";
 
+/** GitHub App Setup URL(api/github/setup)에서 돌아왔을 때 보여 줄 안내 */
+export type InstallReturnNotice = "install_requested" | "install_invalid" | "install_not_owner";
+
+const INSTALL_RETURN_MESSAGES: Record<InstallReturnNotice, { tone: "info" | "error"; text: string }> = {
+  install_requested: {
+    tone: "info",
+    text: "Organization Owner에게 GitHub App 설치 요청을 보냈어요. Owner가 설치하면 과제가 표시돼요.",
+  },
+  install_invalid: {
+    tone: "error",
+    text: "GitHub App 설치 정보를 확인하지 못했어요. 다시 설치하거나 잠시 후 시도해 주세요.",
+  },
+  install_not_owner: {
+    tone: "error",
+    text: "설치는 확인했지만 이 계정이 해당 Organization의 Owner가 아니라서 관리자 화면으로 이동하지 않았어요.",
+  },
+};
+
 interface OrgSelectorViewProps {
   organizations: OrganizationOption[];
+  installReturnNotice?: InstallReturnNotice;
+}
+
+/** Owner가 입장·등록하려는 org에 GitHub App이 없을 때 보여 줄 설치 안내 */
+interface PendingInstall {
+  orgName: string;
+  installUrl: string | null;
 }
 
 const BTN = "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl font-semibold transition disabled:opacity-50";
@@ -52,6 +78,7 @@ function RoleBadge({ isOwner }: { isOwner: boolean }) {
 
 export function OrgSelectorView({
   organizations: initialOrganizations,
+  installReturnNotice,
 }: OrgSelectorViewProps) {
   const router = useRouter();
   const [organizations, setOrganizations] =
@@ -59,8 +86,10 @@ export function OrgSelectorView({
   // 현재 처리 중인 org 이름 (입장/등록/삭제 버튼 중복 클릭 방지)
   const [busyOrg, setBusyOrg] = useState<string | null>(null);
   const [isReconnecting, setIsReconnecting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
-  const [infoMsg, setInfoMsg] = useState("");
+  const returnNotice = installReturnNotice ? INSTALL_RETURN_MESSAGES[installReturnNotice] : null;
+  const [errorMsg, setErrorMsg] = useState(returnNotice?.tone === "error" ? returnNotice.text : "");
+  const [infoMsg, setInfoMsg] = useState(returnNotice?.tone === "info" ? returnNotice.text : "");
+  const [pendingInstall, setPendingInstall] = useState<PendingInstall | null>(null);
 
   const isBusy = Boolean(busyOrg) || isReconnecting;
 
@@ -82,6 +111,14 @@ export function OrgSelectorView({
   const resetMessages = () => {
     setErrorMsg("");
     setInfoMsg("");
+    setPendingInstall(null);
+  };
+
+  /** 응답의 installation이 미설치면 설치 안내를 띄우고 true (unknown이면 막지 않음) */
+  const showInstallIfMissing = (orgName: string, data: any): boolean => {
+    if (data?.installation?.status !== "not_installed") return false;
+    setPendingInstall({ orgName, installUrl: data.installation.installUrl ?? null });
+    return true;
   };
 
   // 등록된 org 카드에서 대시보드로 입장
@@ -97,6 +134,11 @@ export function OrgSelectorView({
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Organization 입장에 실패했습니다.");
+      }
+      // Owner인데 GitHub App이 없으면 관리자 화면 대신 설치 안내
+      if (showInstallIfMissing(org.name, data)) {
+        setBusyOrg(null);
+        return;
       }
       router.push(
         data.targetPath ||
@@ -126,7 +168,9 @@ export function OrgSelectorView({
         throw new Error(data.error || "Organization 등록에 실패했습니다.");
       }
       await fetchOrganizations(orgName);
-      setInfoMsg(`"${orgName}"을(를) 등록했습니다. 아래 카드에서 대시보드로 입장할 수 있습니다.`);
+      if (!showInstallIfMissing(orgName, data)) {
+        setInfoMsg(`"${orgName}"을(를) 등록했습니다. 아래 카드에서 대시보드로 입장할 수 있습니다.`);
+      }
     } catch (err: any) {
       setErrorMsg(err.message || "Organization 등록 중 오류가 발생했습니다.");
     } finally {
@@ -213,6 +257,13 @@ export function OrgSelectorView({
             {errorMsg}
           </p>
         )}
+        {pendingInstall && (
+          <GitHubAppInstallNotice
+            variant="owner"
+            orgName={pendingInstall.orgName}
+            installUrl={pendingInstall.installUrl}
+          />
+        )}
 
         {/* Organization 행 목록 */}
         <ul className="divide-y divide-line border-y border-line">
@@ -286,6 +337,9 @@ export function OrgSelectorView({
                         <p className="flex flex-wrap items-center gap-2 text-[13px] text-fg-3">
                           <span>등록된 과제 {org.assignmentCount}개</span>
                           <RoleBadge isOwner={org.isOwner} />
+                          {org.isOwner && !org.isInstalled && (
+                            <span className="text-[12px] font-semibold text-danger">App 미설치</span>
+                          )}
                         </p>
                       </div>
                     </div>

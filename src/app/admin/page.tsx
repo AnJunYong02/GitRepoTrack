@@ -168,7 +168,7 @@ export default async function AdminAssignmentsPage({
               <span className="h-2 w-2 rounded-full bg-chart" aria-hidden />
               교수 · TA 전용 관리자
             </p>
-            <h1 className="text-[34px] font-bold tracking-[-0.03em] text-fg sm:text-[44px]">
+            <h1 className="break-keep text-[34px] font-bold tracking-[-0.03em] text-fg sm:text-[44px]">
               <TypingText text={greeting} />
             </h1>
           </div>

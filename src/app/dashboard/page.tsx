@@ -3,7 +3,9 @@ import { normalizeOrgName } from "@/lib/github/app";
 import { getAvailableOrganizations, isValidOrgSlug } from "@/lib/org/active-org";
 import { loadStudentAssignments } from "@/lib/student/load-student-assignments";
 import { leaderboardHrefFor } from "@/lib/student/student-assignments";
-import { OrgSelectorView } from "@/components/org-selector-view";
+import { OrgSelectorView, type InstallReturnNotice } from "@/components/org-selector-view";
+import { GitHubAppInstallNotice } from "@/components/github-app-install-notice";
+import { getOrgInstallInfo } from "@/lib/github/installation";
 import { StudentShell } from "@/components/student/student-shell";
 import { StudentNoBanner } from "@/components/student/student-no-banner";
 import { HomeHero } from "@/components/student/home-hero";
@@ -13,9 +15,18 @@ import { TypingText } from "@/components/student/typing-text";
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ org?: string }>;
+  searchParams?: Promise<{ org?: string; installRequested?: string; installError?: string }>;
 }) {
   const sp = searchParams ? await searchParams : undefined;
+  // GitHub App Setup URL(api/github/setup)에서 돌아온 경우의 안내
+  const installReturnNotice: InstallReturnNotice | undefined =
+    sp?.installRequested === "1"
+      ? "install_requested"
+      : sp?.installError === "not_owner"
+        ? "install_not_owner"
+        : sp?.installError
+          ? "install_invalid"
+          : undefined;
   const rawOrgQuery = normalizeOrgName(sp?.org || "");
   const hasExplicitOrg = isValidOrgSlug(rawOrgQuery);
 
@@ -33,7 +44,7 @@ export default async function DashboardPage({
           <h1 className="text-[34px] font-bold tracking-[-0.03em] text-fg sm:text-[44px]">
             <TypingText text={greeting} />
           </h1>
-          <OrgSelectorView organizations={organizations} />
+          <OrgSelectorView organizations={organizations} installReturnNotice={installReturnNotice} />
         </div>
       </StudentShell>
     );
@@ -41,9 +52,11 @@ export default async function DashboardPage({
 
   const activeOrg = rawOrgQuery;
   const isOwner = organizations.some((o) => o.name.toLowerCase() === activeOrg.toLowerCase() && o.isOwner);
-  const { studentNo, items, counts, current, upcoming } = await loadStudentAssignments(user, profile, activeOrg, {
-    allowSync: true,
-  });
+  const [{ studentNo, items, counts, current, upcoming }, installInfo] = await Promise.all([
+    loadStudentAssignments(user, profile, activeOrg, { allowSync: true }),
+    getOrgInstallInfo(activeOrg),
+  ]);
+  const appNotInstalled = installInfo.status === "not_installed";
   const nowMs = Date.now();
 
   return (
@@ -63,6 +76,14 @@ export default async function DashboardPage({
         <h1 className="text-[34px] font-bold tracking-[-0.03em] text-fg sm:text-[44px]">
           <TypingText text={greeting} />
         </h1>
+
+        {appNotInstalled && (
+          <GitHubAppInstallNotice
+            variant={isOwner ? "owner" : "student"}
+            orgName={activeOrg}
+            installUrl={installInfo.installUrl}
+          />
+        )}
 
         {!studentNo ? (
           <StudentNoBanner activeOrg={activeOrg} />

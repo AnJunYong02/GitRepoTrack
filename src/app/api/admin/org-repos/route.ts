@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guardErrorStatus, requireOrgOwner } from "@/lib/auth/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getInstallationOctokit } from "@/lib/github/app";
+import { getOrgInstallUrl } from "@/lib/github/installation";
 import { parseRepoName, ParsedRepoInfo } from "@/lib/github/repo-parser";
 import { resolveActiveOrg } from "@/lib/org/active-org";
 import { cachedCall, safeRevalidateTag } from "@/lib/cache/shared-cache";
@@ -80,9 +81,10 @@ export async function GET(req: Request) {
       if (githubErr?.status === 404) {
         return NextResponse.json(
           {
-            error: `선택한 GitHub Organization("${targetOrg}")에 아직 GitHub App이 설치되지 않았거나 존재하지 않는 조직입니다. GitHub App 설정(Install App)에서 "${targetOrg}" 조직에 앱을 먼저 설치해주세요.`,
+            error: `"${targetOrg}"에 GitHub App이 아직 설치되지 않았어요.`,
             orgName: targetOrg,
             notInstalled: true,
+            installUrl: await getOrgInstallUrl(targetOrg),
           },
           { status: 404 }
         );
