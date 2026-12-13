@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Lock, X } from "lucide-react";
+import { ArrowUpRight, BookCopy, Globe, Lock, Search, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { BUTTON_GRAY, INPUT } from "./admin-ui";
 
 interface TemplateRepository {
   fullName: string;
+  htmlUrl: string;
+  description: string | null;
+  language: string | null;
   private: boolean;
 }
 
@@ -76,8 +79,9 @@ export function TemplateRepositoryPicker({
     }
   }
 
+  const search = query.trim().toLowerCase();
   const filtered = templates?.filter((repo) =>
-    repo.fullName.toLowerCase().includes(query.trim().toLowerCase()),
+    `${repo.fullName} ${repo.description ?? ""}`.toLowerCase().includes(search),
   );
 
   return (
@@ -85,7 +89,7 @@ export function TemplateRepositoryPicker({
       ref={dialog}
       onClose={onClose}
       aria-labelledby="template-picker-title"
-      className="w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-line bg-canvas p-6 text-fg shadow-xl backdrop:bg-black/40"
+      className="w-[calc(100%-2rem)] max-w-xl rounded-2xl border border-line bg-canvas p-6 text-fg shadow-xl backdrop:bg-black/40"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id="template-picker-title" className="text-xl font-bold">템플릿 레포 선택</h2>
@@ -115,17 +119,47 @@ export function TemplateRepositoryPicker({
         <p className="text-sm text-fg-2">내 계정에 템플릿으로 등록된 레포가 없습니다.</p>
       ) : (
         <>
-          <input className={INPUT} value={query} onChange={(event) => setQuery(event.target.value)} aria-label="템플릿 레포 검색" placeholder="레포 이름 검색" />
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
+            <input className={`${INPUT} pl-10`} value={query} onChange={(event) => setQuery(event.target.value)} aria-label="템플릿 레포 검색" placeholder="레포 이름 또는 설명 검색" />
+          </div>
+          <p className="mt-3 text-[12px] text-fg-3">레포 이름을 누르면 GitHub에서 새 탭으로 열립니다.</p>
           {filtered?.length ? (
-            <ul className="mt-3 max-h-[50vh] divide-y divide-line overflow-y-auto">
-              {filtered.map((repo) => (
-                <li key={repo.fullName}>
-                  <button type="button" className="flex w-full items-center gap-2 break-all py-3 text-left text-sm hover:text-brand" onClick={() => onSelect(repo.fullName)}>
-                    {repo.private && <Lock className="h-4 w-4 shrink-0" aria-label="비공개" />}
-                    {repo.fullName}
-                  </button>
-                </li>
-              ))}
+            <ul className="mt-3 max-h-[50vh] space-y-2 overflow-y-auto">
+              {filtered.map((repo) => {
+                const [owner, name] = repo.fullName.split("/");
+                const VisibilityIcon = repo.private ? Lock : Globe;
+                return (
+                  <li key={repo.fullName} className="rounded-xl border border-line p-4 transition hover:border-brand/40">
+                    <div className="flex items-start gap-3">
+                      <BookCopy className="mt-1 h-5 w-5 shrink-0 text-fg-3" aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <a
+                          href={repo.htmlUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${repo.fullName} GitHub에서 보기 (새 탭)`}
+                          className="group inline-flex max-w-full items-center gap-1 text-[14px] text-fg hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+                        >
+                          <span className="break-all"><span className="text-fg-3">{owner} / </span><span className="font-semibold">{name}</span></span>
+                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-fg-3 group-hover:text-brand" aria-hidden="true" />
+                        </a>
+                        {repo.description && <p className="mt-1.5 line-clamp-2 break-words text-[13px] leading-relaxed text-fg-2">{repo.description}</p>}
+                        <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-fg-3">
+                          <span className="inline-flex items-center gap-1">
+                            <VisibilityIcon className="h-3 w-3" aria-hidden="true" />
+                            {repo.private ? "비공개" : "공개"}
+                          </span>
+                          {repo.language && <span>{repo.language}</span>}
+                        </div>
+                      </div>
+                      <button type="button" className={BUTTON_GRAY} aria-label={`${repo.fullName} 템플릿 선택`} onClick={() => onSelect(repo.fullName)}>
+                        선택
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           ) : <p className="mt-3 text-sm text-fg-2">검색 결과가 없습니다.</p>}
         </>
