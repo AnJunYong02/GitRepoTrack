@@ -118,6 +118,8 @@ export function AssignmentCreationForm({
   const [minCommits, setMinCommits] = useState(0);
   const [readmeRequired, setReadmeRequired] = useState(true);
   const [customConvention, setCustomConvention] = useState<string | null>(null);
+  const [includeStudentNo, setIncludeStudentNo] = useState(true);
+  const [includeGithubLogin, setIncludeGithubLogin] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [templateRepository, setTemplateRepository] = useState<string>();
   const [showTemplates, setShowTemplates] = useState(openTemplates);
@@ -156,8 +158,14 @@ export function AssignmentCreationForm({
   const targets = students.filter((student) => selected.has(student.studentNo));
   const repoConvention =
     customConvention ?? `${org}-${repoBase.trim()}-${classCode ?? "c01"}`;
+  const suffixPreview = `${includeStudentNo ? "-학번" : ""}${includeGithubLogin ? "-GitHubID" : ""}`;
+  const hasStudentIdentifier = includeStudentNo || includeGithubLogin;
   const repoName = (student: StudentRow) =>
-    buildStudentRepoFromConvention(repoConvention, student.githubLogin ?? "");
+    buildStudentRepoFromConvention(
+      repoConvention,
+      { studentNo: student.studentNo, githubLogin: student.githubLogin ?? "" },
+      { includeStudentNo, includeGithubLogin },
+    );
   const failed = Object.values(results).filter((result) => !result.ok);
   const okResultCount = Object.values(results).filter((result) => result.ok).length;
   const complete =
@@ -175,6 +183,8 @@ export function AssignmentCreationForm({
     setMinCommits(preset.minCommits);
     setReadmeRequired(preset.readmeRequired);
     setCustomConvention(preset.repoConvention ?? null);
+    setIncludeStudentNo(preset.includeStudentNo ?? false);
+    setIncludeGithubLogin(preset.includeGithubLogin ?? true);
     if (preset.studentNos)
       setSelected(
         new Set(
@@ -313,6 +323,8 @@ export function AssignmentCreationForm({
         const settings = validateCreationSettings({
           repoBase,
           repoConvention,
+          includeStudentNo,
+          includeGithubLogin,
           templateRepository,
           title,
           classCode: classInput,
@@ -332,7 +344,7 @@ export function AssignmentCreationForm({
             [".", ".."].includes(name)
           )
             throw new Error(
-              "공통 레포 이름과 GitHub 아이디를 합쳐 100자 이내로 입력하세요.",
+              "공통 레포 이름과 선택한 학생 정보를 합쳐 100자 이내로 입력하세요.",
             );
           if (
             seenNames.has(name.toLowerCase()) ||
@@ -615,8 +627,8 @@ export function AssignmentCreationForm({
             </h2>
             <p className={FIELD_HINT}>
               {templateRepository
-                ? "템플릿의 기본 브랜치에 있는 파일과 폴더를 학생별 레포에 복사합니다."
-                : "파일과 폴더는 총 2 MB, 100개까지 선택할 수 있습니다."}
+                ? "📍 템플릿의 기본 브랜치에 있는 파일과 폴더를 학생별 레포에 복사"
+                : "📍 파일과 폴더는 총 2 MB, 100개까지 선택 가능"}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -678,9 +690,16 @@ export function AssignmentCreationForm({
           {templateRepository && (
             <ul className="divide-y divide-line border-y border-line">
               <li className="flex items-center justify-between gap-3 py-2">
-                <span className="break-all font-mono text-[13px] text-fg-2">
+                <a
+                  href={`https://github.com/${templateRepository}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${templateRepository} GitHub에서 보기 (새 탭)`}
+                  className="inline-flex min-w-0 items-center gap-1.5 break-all font-mono text-[13px] text-fg-2 hover:text-brand"
+                >
                   {templateRepository}
-                </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                </a>
                 <button
                   type="button"
                   className="text-fg-3 hover:text-danger"
@@ -901,21 +920,39 @@ export function AssignmentCreationForm({
 
         <section className="space-y-5 border-t border-line pt-10">
           <h2 className={SECTION_TITLE}>GitHub 레포 이름 미리보기</h2>
-          <label className="block space-y-2">
-            <span className={`block ${FIELD_HINT}`}>
-              📍 공통 이름 규칙으로 수정시, 모든 레포에 이름 반영 됨
-            </span>
-            <input
-              aria-label="공통 레포 이름 규칙"
-              value={repoConvention}
-              maxLength={100}
-              className={`${INPUT} font-mono`}
-              onChange={(event) => setCustomConvention(event.target.value)}
-            />
-          </label><p className={FIELD_HINT}>
-            📍 각 레포 끝에 학생별 GitHub 아이디가 자동으로 붙음
-        </p>
-
+          <fieldset className="space-y-3">
+            <legend className={`${FIELD_LABEL} mb-3`}>레포 이름에 포함할 학생 정보</legend>
+            <div className="flex flex-wrap gap-x-6 gap-y-3 text-[14px] text-fg-2">
+              <label className="inline-flex items-center gap-2">
+                <input type="checkbox" className="h-4 w-4 accent-brand" checked={includeStudentNo} onChange={(event) => setIncludeStudentNo(event.target.checked)} />
+                학번
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input type="checkbox" className="h-4 w-4 accent-brand" checked={includeGithubLogin} onChange={(event) => setIncludeGithubLogin(event.target.checked)} />
+                학생 GitHub 아이디
+              </label>
+            </div>
+            {!hasStudentIdentifier && <p role="alert" className="text-[13px] text-danger">학번 또는 GitHub 아이디를 하나 이상 선택하세요.</p>}
+          </fieldset>
+          <div className="space-y-2">
+            <label htmlFor="creation-repo-convention" className={`block ${FIELD_HINT}`}>
+                📍 공통 이름을 수정하면 모든 학생 레포에 반영 됨
+            </label>
+            <div className="flex items-center overflow-x-auto rounded-xl bg-chip px-4 focus-within:ring-2 focus-within:ring-brand/30">
+              <input
+                id="creation-repo-convention"
+                aria-label="공통 레포 이름 규칙"
+                aria-describedby="creation-repo-suffix-hint creation-repo-suffix"
+                value={repoConvention}
+                maxLength={100}
+                className="shrink-0 bg-transparent py-3 font-mono text-[14px] text-fg focus:outline-none"
+                style={{ width: `calc(${Math.max(repoConvention.length, 1)}ch + 2px)` }}
+                onChange={(event) => setCustomConvention(event.target.value)}
+              />
+              <span id="creation-repo-suffix" className="shrink-0 whitespace-nowrap font-mono text-[14px] text-fg-3" aria-live="polite">{suffixPreview}</span>
+            </div>
+            <p id="creation-repo-suffix-hint" className={FIELD_HINT}>📍 회색 부분은 학생별 정보로 자동 입력 됨</p>
+          </div>
         </section>
       </fieldset>
 
@@ -1000,6 +1037,7 @@ export function AssignmentCreationForm({
                 running ||
                 addingStudent ||
                 refreshingRoster ||
+                !hasStudentIdentifier ||
                 targets.length === 0
               }
               onClick={create}

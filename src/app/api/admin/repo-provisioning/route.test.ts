@@ -47,6 +47,7 @@ function upload(
   ],
   templateRepository?: string,
   files: { path: string; content: string }[] = [],
+  namingOptions: Record<string, unknown> = {},
 ) {
   return POST(
     new Request("http://localhost/api/admin/repo-provisioning?org=course", {
@@ -64,6 +65,7 @@ function upload(
           minCommits: 0,
           readmeRequired: true,
           templateRepository,
+          ...namingOptions,
         },
         students,
         files,
@@ -125,6 +127,29 @@ describe("creation planning", () => {
     ]);
     expect(response.status).toBe(400);
     expect(mocks.template).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ includeStudentNo: true, includeGithubLogin: false }, "course-edited-c02-00123456", "course-edited-c02-00123457"],
+    [{ includeStudentNo: false, includeGithubLogin: true }, "course-edited-c02-test-a", "course-edited-c02-test-b"],
+    [{ includeStudentNo: true, includeGithubLogin: true }, "course-edited-c02-00123456-test-a", "course-edited-c02-00123457-test-b"],
+  ])("derives selected identifiers from the stored roster and persists naming options: %j", async (options, first, second) => {
+    const response = await upload(undefined, undefined, [], options);
+    expect(response.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("create_assignment_plan", expect.objectContaining({
+      p_settings: expect.objectContaining(options),
+      p_students: [
+        expect.objectContaining({ repoName: first, studentNo: "00123456", githubLogin: "test-a" }),
+        expect.objectContaining({ repoName: second, studentNo: "00123457", githubLogin: "test-b" }),
+      ],
+    }));
+  });
+
+  it("rejects selecting neither identifier before querying or creating GitHub repositories", async () => {
+    const response = await upload(undefined, undefined, [], { includeStudentNo: false, includeGithubLogin: false });
+    expect(response.status).toBe(400);
+    expect(mocks.github).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

@@ -18,7 +18,13 @@ export async function GET(req: Request) {
     return NextResponse.json({
       templates: repos
         .filter((repo) => repo.is_template && repo.owner.id === profile?.github_id)
-        .map((repo) => ({ fullName: repo.full_name, private: repo.private })),
+        .map((repo) => ({
+          fullName: repo.full_name,
+          htmlUrl: repo.html_url,
+          description: repo.description,
+          language: repo.language,
+          private: repo.private,
+        })),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const status = error instanceof CreationError ? error.status : guardErrorStatus(error);

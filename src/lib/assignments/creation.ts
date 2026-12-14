@@ -14,7 +14,12 @@ export interface InitialFile {
   content: string; // base64, including binary files
 }
 
-export interface CreationSettings {
+export interface RepoNameOptions {
+  includeStudentNo?: boolean;
+  includeGithubLogin?: boolean;
+}
+
+export interface CreationSettings extends RepoNameOptions {
   repoConvention?: string;
   templateRepository?: string;
   repoBase: string;
@@ -87,12 +92,25 @@ export function buildCreationRepoName(
 
 export function buildStudentRepoFromConvention(
   convention: string,
-  githubLogin: string,
+  student: Pick<CreationStudent, "studentNo" | "githubLogin">,
+  { includeStudentNo = false, includeGithubLogin = true }: RepoNameOptions = {},
 ) {
-  const name = `${convention.trim()}-${githubLogin}`;
+  if (!includeStudentNo && !includeGithubLogin)
+    throw new Error("학번 또는 GitHub 아이디를 하나 이상 선택하세요.");
+  const parts = [convention.trim()];
+  if (includeStudentNo) {
+    if (!/^[0-9]{6,10}$/.test(student.studentNo)) throw new Error("학생 학번을 확인하세요.");
+    parts.push(student.studentNo);
+  }
+  if (includeGithubLogin) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(student.githubLogin) || student.githubLogin.length > 39)
+      throw new Error("학생 GitHub 아이디를 확인하세요.");
+    parts.push(student.githubLogin);
+  }
+  const name = parts.join("-");
   if (!REPO_NAME_PATTERN.test(name))
     throw new Error(
-      "공통 레포 이름과 GitHub 아이디를 합쳐 100자 이내로 입력하세요.",
+      "공통 레포 이름과 선택한 학생 정보를 합쳐 100자 이내로 입력하세요.",
     );
   return name;
 }
@@ -149,6 +167,12 @@ export function validateCreationSettings(input: unknown): CreationSettings {
       /\/\.{1,2}$/.test(templateRepository))
   )
     throw new Error("템플릿 레포를 다시 선택하세요.");
+  for (const field of ["includeStudentNo", "includeGithubLogin"] as const) {
+    if (value[field] !== undefined && typeof value[field] !== "boolean")
+      throw new Error("레포 이름에 포함할 학생 정보를 확인하세요.");
+  }
+  if (!(value.includeStudentNo ?? false) && !(value.includeGithubLogin ?? true))
+    throw new Error("학번 또는 GitHub 아이디를 하나 이상 선택하세요.");
   const minCommits = value.minCommits ?? 0;
   if (
     !Number.isSafeInteger(minCommits) ||
@@ -159,6 +183,9 @@ export function validateCreationSettings(input: unknown): CreationSettings {
   return {
     ...(repoConvention !== undefined ? { repoConvention } : {}),
     ...(templateRepository !== undefined ? { templateRepository } : {}),
+    // 구버전 요청은 저장된 생성 계획과 같게 유지한다. 누락된 옵션은 GitHub 아이디만 포함한다.
+    ...(value.includeStudentNo !== undefined ? { includeStudentNo: value.includeStudentNo } : {}),
+    ...(value.includeGithubLogin !== undefined ? { includeGithubLogin: value.includeGithubLogin } : {}),
     repoBase,
     title,
     classCode,

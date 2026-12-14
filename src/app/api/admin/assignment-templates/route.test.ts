@@ -36,14 +36,20 @@ beforeEach(() => {
 describe("assignment template picker", () => {
   it("lists only the teacher's template repositories and includes private ones", async () => {
     mocks.paginate.mockResolvedValue([
-      { owner: { id: 22 }, is_template: true, full_name: "teacher/starter", private: true },
+      {
+        owner: { id: 22 }, is_template: true, full_name: "teacher/starter", private: true,
+        html_url: "https://github.com/teacher/starter", description: "웹 과제 시작 코드", language: "TypeScript",
+      },
       { owner: { id: 22 }, is_template: false, full_name: "teacher/work", private: false },
       { owner: { id: 23 }, is_template: true, full_name: "other/starter", private: false },
     ]);
     const response = await GET(request);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await response.json()).toEqual({
-      templates: [{ fullName: "teacher/starter", private: true }],
+      templates: [{
+        fullName: "teacher/starter", private: true, htmlUrl: "https://github.com/teacher/starter",
+        description: "웹 과제 시작 코드", language: "TypeScript",
+      }],
     });
     expect(mocks.getTemplateOctokit).toHaveBeenCalledWith(22);
     expect(mocks.paginate).toHaveBeenCalledWith(

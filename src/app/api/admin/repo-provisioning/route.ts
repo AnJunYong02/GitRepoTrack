@@ -142,7 +142,8 @@ export async function POST(req: Request) {
         repoName = buildStudentRepoFromConvention(
           settings.repoConvention ??
             `${org}-${settings.repoBase}-${settings.classCode}`,
-          student.githubLogin,
+          student,
+          settings,
         );
       } catch (error) {
         throw new CreationError((error as Error).message);

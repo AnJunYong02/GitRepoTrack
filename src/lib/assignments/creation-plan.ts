@@ -98,6 +98,8 @@ export async function loadAssignmentPresets(
             .map((student) => student.student_no)
             .filter((value): value is string => typeof value === "string"),
       repoConvention: saved?.repoConvention,
+      includeStudentNo: saved?.includeStudentNo ?? false,
+      includeGithubLogin: saved?.includeGithubLogin ?? true,
       repoBase:
         saved?.repoBase ??
         (base.toLowerCase().startsWith(coursePrefix.toLowerCase())
