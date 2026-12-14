@@ -627,8 +627,8 @@ export function AssignmentCreationForm({
             </h2>
             <p className={FIELD_HINT}>
               {templateRepository
-                ? "템플릿의 기본 브랜치에 있는 파일과 폴더를 학생별 레포에 복사합니다."
-                : "파일과 폴더는 총 2 MB, 100개까지 선택할 수 있습니다."}
+                ? "📍 템플릿의 기본 브랜치에 있는 파일과 폴더를 학생별 레포에 복사"
+                : "📍 파일과 폴더는 총 2 MB, 100개까지 선택 가능"}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -936,7 +936,7 @@ export function AssignmentCreationForm({
           </fieldset>
           <div className="space-y-2">
             <label htmlFor="creation-repo-convention" className={`block ${FIELD_HINT}`}>
-              공통 이름을 수정하면 모든 학생 레포에 반영됩니다.
+                📍 공통 이름을 수정하면 모든 학생 레포에 반영 됨
             </label>
             <div className="flex items-center overflow-x-auto rounded-xl bg-chip px-4 focus-within:ring-2 focus-within:ring-brand/30">
               <input
@@ -951,7 +951,7 @@ export function AssignmentCreationForm({
               />
               <span id="creation-repo-suffix" className="shrink-0 whitespace-nowrap font-mono text-[14px] text-fg-3" aria-live="polite">{suffixPreview}</span>
             </div>
-            <p id="creation-repo-suffix-hint" className={FIELD_HINT}>회색 부분은 학생별 정보로 자동 입력됩니다.</p>
+            <p id="creation-repo-suffix-hint" className={FIELD_HINT}>📍 회색 부분은 학생별 정보로 자동 입력 됨</p>
           </div>
         </section>
       </fieldset>
