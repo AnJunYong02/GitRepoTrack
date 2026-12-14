@@ -4,7 +4,7 @@ import "./globals.css";
 import { RouteHistoryTracker } from "@/components/navigation/route-history";
 
 export const metadata: Metadata = {
-  title: "GitRepoTrack - Github Repo 분석 서비스",
+  title: "GitRepoTrack",
   description: "GitHub Organization 기반 Repo 분석 관리 서비스",
 };
 
