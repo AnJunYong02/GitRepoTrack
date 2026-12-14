@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { LogoMark } from "@/components/brand/logo-mark";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
@@ -126,8 +127,8 @@ export function StudentSidebar({
         >
       {/* 로고 */}
       <Link href={homeHref} className="flex items-center gap-2.5 px-3" aria-label="GitRepoTrack 대시보드">
-        <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center" aria-hidden>
-          <span className="h-2.5 w-2.5 rounded-full bg-brand" />
+        <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center" aria-hidden>
+          <LogoMark className="h-[22px] w-[22px]" />
         </span>
         <span className={`whitespace-nowrap text-[17px] font-bold tracking-tight text-fg ${HIDE_WHEN_CLOSED}`}>
           GitRepoTrack

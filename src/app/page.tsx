@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { LandingThemeButton } from "@/components/landing-theme-button";
 import { GitHubLoginButton } from "@/components/github-login-button";
+import { LogoMark } from "@/components/brand/logo-mark";
 
 /** 오른쪽 "미리보기" 예시 (실제 데이터 아님 — 로그인 전이라 DB를 조회하지 않음) */
 const PREVIEW_ROWS: { label: string; ok: boolean; status: string; value: string }[] = [
@@ -29,7 +30,7 @@ export default async function Home({
       {/* 헤더: 로고 + 다크 모드 */}
       <header className="mx-auto flex w-full max-w-[1400px] items-center justify-between px-6 py-6 sm:px-10 lg:px-[75px]">
         <span className="flex items-center gap-2.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-brand" aria-hidden />
+          <LogoMark className="h-7 w-7 shrink-0" />
           <span className="text-[19px] font-bold tracking-tight">GitRepoTrack</span>
         </span>
         <LandingThemeButton />
