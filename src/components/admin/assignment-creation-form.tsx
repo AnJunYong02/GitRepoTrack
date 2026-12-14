@@ -118,8 +118,8 @@ export function AssignmentCreationForm({
   const [minCommits, setMinCommits] = useState(0);
   const [readmeRequired, setReadmeRequired] = useState(true);
   const [customConvention, setCustomConvention] = useState<string | null>(null);
-  const [includeStudentNo, setIncludeStudentNo] = useState(false);
-  const [includeGithubLogin, setIncludeGithubLogin] = useState(true);
+  const [includeStudentNo, setIncludeStudentNo] = useState(true);
+  const [includeGithubLogin, setIncludeGithubLogin] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [templateRepository, setTemplateRepository] = useState<string>();
   const [showTemplates, setShowTemplates] = useState(openTemplates);
