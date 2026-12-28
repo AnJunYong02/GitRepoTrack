@@ -16,11 +16,8 @@ dist/
 *.tsbuildinfo
 
 # Environment variables
-.env
-.env*.local
-.env.local
-.env.production
-.env.development
+.env*
+!.env.example
 
 # IDE & Editor
 .idea/

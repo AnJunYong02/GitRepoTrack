@@ -1,0 +1,71 @@
+_format_version: '3.0'
+_transform: true
+
+consumers:
+  - username: anon
+    keyauth_credentials:
+      - key: __ANON_KEY__
+    acls:
+      - group: anon
+  - username: service_role
+    keyauth_credentials:
+      - key: __SERVICE_ROLE_KEY__
+    acls:
+      - group: admin
+
+plugins:
+  - name: cors
+
+services:
+  - name: auth-callback
+    url: http://auth:9999/callback
+    routes:
+      - name: auth-callback
+        paths: [/auth/v1/callback]
+        strip_path: true
+  - name: auth-authorize
+    url: http://auth:9999/authorize
+    routes:
+      - name: auth-authorize
+        paths: [/auth/v1/authorize]
+        strip_path: true
+  - name: auth-verify
+    url: http://auth:9999/verify
+    routes:
+      - name: auth-verify
+        paths: [/auth/v1/verify]
+        strip_path: true
+  - name: auth-jwks
+    url: http://auth:9999/.well-known/jwks.json
+    routes:
+      - name: auth-jwks
+        paths: [/auth/v1/.well-known/jwks.json]
+        strip_path: true
+  - name: auth
+    url: http://auth:9999/
+    routes:
+      - name: auth
+        paths: [/auth/v1/]
+        strip_path: true
+    plugins:
+      - name: key-auth
+        config:
+          hide_credentials: false
+      - name: acl
+        config:
+          hide_groups_header: true
+          allow: [anon, admin]
+  - name: rest
+    url: http://rest:3000/
+    routes:
+      - name: rest
+        paths: [/rest/v1/]
+        strip_path: true
+    plugins:
+      - name: key-auth
+        config:
+          hide_credentials: false
+      - name: acl
+        config:
+          hide_groups_header: true
+          allow: [anon, admin]

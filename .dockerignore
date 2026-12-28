@@ -1,0 +1,16 @@
+.git
+.next
+node_modules
+coverage
+test-results
+playwright-report
+*.tsbuildinfo
+.env*
+secrets
+*.pem
+*.key
+*.csv
+.idea
+.vscode
+.DS_Store
+*.log
