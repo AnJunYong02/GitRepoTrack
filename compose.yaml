@@ -7,168 +7,24 @@ services:
       context: .
       args:
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set NEXT_PUBLIC_APP_URL in .env}
-        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in .env}
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Run scripts/create-env.mjs}
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set the existing Supabase Cloud URL in .env}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Set the existing Supabase Cloud anon key in .env}
     restart: unless-stopped
     init: true
     ports:
-      - "${APP_BIND_HOST:-127.0.0.1}:${APP_PORT:-3000}:3000"
+      - "127.0.0.1:${APP_PORT:-3100}:3000"
     environment:
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
-      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in .env}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
-      SUPABASE_INTERNAL_URL: http://supabase:8000
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Run scripts/create-env.mjs}
-      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Set the existing Supabase Cloud service role key in .env}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:?Set GITHUB_APP_ID in .env}
       GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
-      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:?Set GITHUB_APP_PRIVATE_KEY in .env}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?Set GITHUB_WEBHOOK_SECRET in .env}
       GITHUB_ORG_NAME: ${GITHUB_ORG_NAME:-}
-    depends_on:
-      supabase:
-        condition: service_healthy
-    networks: [repotrack]
-
-  # Private API gateway: the browser reaches it through backend's /supabase proxy.
-  supabase:
-    image: kong/kong:3.9.5
-    restart: unless-stopped
-    entrypoint: ["/bin/sh", "/config/start-gateway.sh"]
-    environment:
-      KONG_DATABASE: "off"
-      KONG_DECLARATIVE_CONFIG: /tmp/kong.yml
-      KONG_PROXY_LISTEN: 0.0.0.0:8000
-      KONG_ADMIN_LISTEN: "off"
-      KONG_PLUGINS: cors,key-auth,acl
-      KONG_DNS_ORDER: LAST,A,CNAME
-      KONG_NGINX_WORKER_PROCESSES: "2"
-      KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
-      KONG_NGINX_PROXY_PROXY_BUFFERS: 4 160k
-      SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
-    volumes:
-      - ./docker/supabase/kong.yml:/config/kong.template.yml:ro
-      - ./docker/supabase/start-gateway.sh:/config/start-gateway.sh:ro
-    healthcheck:
-      test: ["CMD", "kong", "health"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 20s
-    depends_on:
-      auth:
-        condition: service_healthy
-      rest:
-        condition: service_healthy
-    networks: [repotrack]
-
-  auth:
-    image: supabase/gotrue:v2.200.0
-    restart: unless-stopped
-    environment:
-      GOTRUE_API_HOST: 0.0.0.0
-      GOTRUE_API_PORT: "9999"
-      API_EXTERNAL_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in .env}
-      GOTRUE_SITE_URL: ${NEXT_PUBLIC_APP_URL}
-      GOTRUE_URI_ALLOW_LIST: ${NEXT_PUBLIC_APP_URL}/**
-      GOTRUE_DB_DRIVER: postgres
-      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD:?Run scripts/create-env.mjs}@db:5432/postgres
-      GOTRUE_DB_MAX_POOL_SIZE: "10"
-      GOTRUE_DB_MAX_IDLE_POOL_SIZE: "10"
-      GOTRUE_JWT_SECRET: ${JWT_SECRET:?Run scripts/create-env.mjs}
-      GOTRUE_JWT_AUD: authenticated
-      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
-      GOTRUE_JWT_ADMIN_ROLES: service_role
-      GOTRUE_JWT_EXP: "3600"
-      GOTRUE_JWT_ISSUER: ${NEXT_PUBLIC_SUPABASE_URL}/auth/v1
-      GOTRUE_DISABLE_SIGNUP: "false"
-      GOTRUE_EXTERNAL_EMAIL_ENABLED: "false"
-      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
-      GOTRUE_EXTERNAL_GITHUB_ENABLED: "true"
-      GOTRUE_EXTERNAL_GITHUB_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:?Set the GitHub OAuth client ID in .env}
-      GOTRUE_EXTERNAL_GITHUB_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:?Set the GitHub OAuth client secret in .env}
-      GOTRUE_EXTERNAL_GITHUB_REDIRECT_URI: ${NEXT_PUBLIC_SUPABASE_URL}/auth/v1/callback
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9999/health"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 30s
-    depends_on:
-      db:
-        condition: service_healthy
-    networks: [repotrack]
-
-  rest:
-    image: postgrest/postgrest:v14.18
-    restart: unless-stopped
-    environment:
-      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
-      PGRST_DB_SCHEMAS: public
-      PGRST_DB_ANON_ROLE: anon
-      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
-      PGRST_DB_MAX_ROWS: "1000"
-      PGRST_OPENAPI_MODE: disabled
-      PGRST_JWT_SECRET: ${JWT_SECRET}
-      PGRST_ADMIN_SERVER_PORT: "3001"
-      PGRST_ADMIN_SERVER_HOST: 127.0.0.1
-    healthcheck:
-      test: ["CMD", "postgrest", "--ready"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-    networks: [repotrack]
-
-  db:
-    image: supabase/postgres:17.6.1.136
-    restart: unless-stopped
-    environment:
-      POSTGRES_HOST: /var/run/postgresql
-      PGPORT: "5432"
-      POSTGRES_PORT: "5432"
-      POSTGRES_DB: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      JWT_EXP: "3600"
-    volumes:
-      - supabase-data:/var/lib/postgresql/data
-      - supabase-config:/etc/postgresql-custom
-      - ./docker/supabase/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-repotrack-roles.sql:ro
-    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=warning"]
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 30s
-    networks: [repotrack]
-
-  migrate:
-    image: supabase/postgres:17.6.1.136
-    restart: "no"
-    entrypoint: ["/bin/sh", "/deploy/migrate.sh"]
-    environment:
-      PGHOST: db
-      PGPORT: "5432"
-      PGDATABASE: postgres
-      PGUSER: postgres
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGOPTIONS: -c search_path=public,extensions
-    volumes:
-      - ./supabase/migrations:/migrations:ro
-      - ./docker/supabase/migrate.sh:/deploy/migrate.sh:ro
-    depends_on:
-      auth:
-        condition: service_healthy
     networks: [repotrack]
 
 networks:
   repotrack:
     driver: bridge
-
-volumes:
-  supabase-data:
-  supabase-config:
