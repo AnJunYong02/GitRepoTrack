@@ -2,6 +2,7 @@ import path from "path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: process.env.DOCKER_BUILD === "1" ? "standalone" : undefined,
   outputFileTracingRoot: path.join(__dirname),
   // exceljs는 큰 Node 전용 패키지라 번들하지 않고 서버에서 직접 require한다 (학생 명단 Excel 업로드/양식)
   serverExternalPackages: ["exceljs"],

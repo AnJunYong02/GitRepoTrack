@@ -9,7 +9,7 @@
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "webhook:proxy": "smee -u ${WEBHOOK_PROXY_URL:-https://smee.io/repotrack-dev} -t http://localhost:3000/api/webhooks/github"
+    "webhook:proxy": "node --env-file=.env scripts/webhook-proxy.mjs"
   },
   "dependencies": {
     "@octokit/auth-app": "^7.1.5",

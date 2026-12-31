@@ -5,6 +5,7 @@ import { orgReposTag } from "@/lib/cache/cache-keys";
 import { INSTALLED_ORGS_TAG } from "@/lib/github/app";
 import { parseSetupParams } from "@/lib/github/installation-link";
 import { verifyInstallation } from "@/lib/github/installation";
+import { getAppOrigin } from "@/lib/app-url";
 import {
   ACTIVE_ORG_COOKIE,
   checkIsUserOwnerOfOrg,
@@ -23,7 +24,7 @@ export const runtime = "nodejs";
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const origin = url.origin;
+  const origin = getAppOrigin(req.url);
   const redirectTo = (path: string) => NextResponse.redirect(`${origin}${path}`);
 
   const current = await getCurrentUser();

@@ -8,9 +8,11 @@ import {
 } from "@/lib/github/app";
 import { ACTIVE_ORG_COOKIE, isValidOrgSlug } from "@/lib/org/active-org";
 import { TEMPLATE_TOKEN_COOKIE, TEMPLATE_TOKEN_PATH } from "@/lib/github/assignment-templates";
+import { getAppOrigin } from "@/lib/app-url";
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
+  const origin = getAppOrigin(request.url);
   const code = requestUrl.searchParams.get("code");
   // Default redirect destination is /dashboard (Organization Selection Page)
   const nextParam = requestUrl.searchParams.get("next") ?? "/dashboard";
@@ -26,7 +28,7 @@ export async function GET(request: Request) {
 
     if (error) {
       console.error("Auth callback error:", error);
-      return NextResponse.redirect(`${requestUrl.origin}/?error=${encodeURIComponent(error.message)}`);
+      return NextResponse.redirect(`${origin}/?error=${encodeURIComponent(error.message)}`);
     }
 
     const user = data.user;
@@ -115,13 +117,13 @@ export async function GET(request: Request) {
         }
 
         // Always start at /dashboard (Organization Selection screen) unless explicit next was given
-        const response = NextResponse.redirect(`${requestUrl.origin}${next}`);
+        const response = NextResponse.redirect(`${origin}${next}`);
         response.cookies.delete(ACTIVE_ORG_COOKIE);
         if (connectTemplate && providerToken) {
           response.cookies.set(TEMPLATE_TOKEN_COOKIE, providerToken, {
             httpOnly: true,
             sameSite: "lax",
-            secure: requestUrl.protocol === "https:",
+            secure: new URL(origin).protocol === "https:",
             path: TEMPLATE_TOKEN_PATH,
             maxAge: 60 * 60 * 8,
           });
@@ -131,5 +133,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${requestUrl.origin}${next}`);
+  return NextResponse.redirect(`${origin}${next}`);
 }
